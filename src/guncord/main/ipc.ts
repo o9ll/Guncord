@@ -53,10 +53,14 @@ handle(IpcEvents.GET_VESKTOP_RENDERER_CSS, () => readFile(VESKTOP_RENDERER_CSS_P
 
 if (IS_DEV) {
     watch(VESKTOP_RENDERER_CSS_PATH, { persistent: false }, async () => {
-        mainWin?.webContents.postMessage(
-            IpcEvents.VESKTOP_RENDERER_CSS_UPDATE,
-            await readFile(VESKTOP_RENDERER_CSS_PATH, "utf-8")
-        );
+        try {
+            if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isDestroyed()) {
+                mainWin.webContents.postMessage(
+                    IpcEvents.VESKTOP_RENDERER_CSS_UPDATE,
+                    await readFile(VESKTOP_RENDERER_CSS_PATH, "utf-8")
+                );
+            }
+        } catch {}
     });
 }
 
@@ -253,7 +257,11 @@ open(VENCORD_QUICKCSS_FILE, "a+")
             VENCORD_QUICKCSS_FILE,
             { persistent: false },
             debounce(async () => {
-                mainWin?.webContents.postMessage("VencordQuickCssUpdate", await readCss());
+                try {
+                    if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isDestroyed()) {
+                        mainWin.webContents.postMessage("VencordQuickCssUpdate", await readCss());
+                    }
+                } catch {}
             }, 50)
         );
     })
@@ -266,7 +274,11 @@ themesWatcher = watch(
     VENCORD_THEMES_DIR,
     { persistent: false },
     debounce(() => {
-        mainWin?.webContents.postMessage("VencordThemeUpdate", void 0);
+        try {
+            if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isDestroyed()) {
+                mainWin.webContents.postMessage("VencordThemeUpdate", void 0);
+            }
+        } catch {}
     })
 );
 

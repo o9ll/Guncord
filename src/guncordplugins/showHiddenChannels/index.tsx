@@ -78,6 +78,12 @@ export const settings = definePluginSettings({
         description: "Whether the allowed users and roles dropdown on hidden channels should be open by default",
         type: OptionType.BOOLEAN,
         default: true
+    },
+    hideNoAccessChannels: {
+        description: "Hide placeholder channels that Discord obfuscates as 'No Access'",
+        type: OptionType.BOOLEAN,
+        default: true,
+        restartNeeded: false
     }
 });
 
@@ -554,9 +560,10 @@ export default definePlugin({
     },
 
     resolveGuildChannels(channels: Record<string | number, Array<{ channel: Channel; comparator: number; }> | string | number>, shouldIncludeHidden: boolean) {
-        if (shouldIncludeHidden) return channels;
+        const hideNoAccess = settings.store.hideNoAccessChannels;
+        if (shouldIncludeHidden && !hideNoAccess) return channels;
 
-        const res = {};
+        const res: Record<string | number, any> = {};
         for (const [key, maybeObjChannels] of Object.entries(channels)) {
             if (!Array.isArray(maybeObjChannels)) {
                 res[key] = maybeObjChannels;
@@ -566,8 +573,21 @@ export default definePlugin({
             res[key] ??= [];
 
             for (const objChannel of maybeObjChannels) {
-                if (isUncategorized(objChannel) || objChannel.channel.id === null || !this.isHiddenChannel(objChannel.channel)) res[key].push(objChannel);
+                if (hideNoAccess && (objChannel.channel?.name === "No Access" || objChannel.channel?.name?.toLowerCase?.() === "no access")) {
+                    continue;
+                }
+                if (shouldIncludeHidden || isUncategorized(objChannel) || objChannel.channel.id === null || !this.isHiddenChannel(objChannel.channel)) res[key].push(objChannel);
             }
+        }
+
+        if (hideNoAccess && Array.isArray(res["4"])) {
+            res["4"] = res["4"].filter((catObj: any) => {
+                const catId = catObj?.channel?.id;
+                if (!catId) return true;
+                if (catObj.channel?.name === "No Access" || catObj.channel?.name?.toLowerCase?.() === "no access") return false;
+                const childChannels = res[catId];
+                return Array.isArray(childChannels) && childChannels.length > 0;
+            });
         }
 
         return res;

@@ -1890,6 +1890,116 @@ async function initInstanceWindowAuth(): Promise<void> {
     });
 }
 
+function setupInstanceWindowControls(): (() => void) | null {
+    if (!isCurrentInstanceWindow()) return null;
+
+    let isMaximized = false;
+
+    const updateMaximized = async () => {
+        try {
+            if (Native?.isCurrentWindowMaximized) {
+                isMaximized = await Native.isCurrentWindowMaximized();
+            }
+        } catch {}
+    };
+
+    const injectControls = () => {
+        const existingNative = document.querySelector('[class*="winButtons_"], [class*="winButtonClose_"], [class*="winButton_"]');
+        const ourControls = document.getElementById("nc-mi-window-controls");
+
+        if (existingNative) {
+            if (ourControls) ourControls.remove();
+            return;
+        }
+
+        if (ourControls) return;
+
+        const titleBar = document.querySelector('[class*="typeWindows_"], [class*="titleBar_"], [class*="withFrame_"]');
+        if (!titleBar) return;
+
+        const container = document.createElement("div");
+        container.id = "nc-mi-window-controls";
+        container.className = "nc-mi-window-controls";
+
+        const btnMin = document.createElement("button");
+        btnMin.className = "nc-mi-win-btn nc-mi-win-btn--min";
+        btnMin.setAttribute("aria-label", "Minimize");
+        btnMin.title = t("Minimize window");
+        btnMin.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12"><rect fill="currentColor" width="10" height="1" x="1" y="6"></rect></svg>`;
+        btnMin.onclick = (e) => {
+            e.stopPropagation();
+            if ((window as any).DiscordNative?.window?.minimize) {
+                (window as any).DiscordNative.window.minimize();
+            } else {
+                Native.minimizeCurrentWindow?.();
+            }
+        };
+
+        const btnMax = document.createElement("button");
+        btnMax.className = "nc-mi-win-btn nc-mi-win-btn--max";
+        btnMax.setAttribute("aria-label", "Maximize");
+        btnMax.title = isMaximized ? t("Restore window") : t("Maximize window");
+        const renderMaxIcon = () => {
+            btnMax.title = isMaximized ? t("Restore window") : t("Maximize window");
+            btnMax.innerHTML = isMaximized
+                ? `<svg width="12" height="12" viewBox="0 0 12 12"><rect width="7" height="7" x="3.5" y="1.5" fill="none" stroke="currentColor"></rect><rect width="7" height="7" x="1.5" y="3.5" fill="none" stroke="currentColor"></rect></svg>`
+                : `<svg width="12" height="12" viewBox="0 0 12 12"><rect width="9" height="9" x="1.5" y="1.5" fill="none" stroke="currentColor"></rect></svg>`;
+        };
+        renderMaxIcon();
+        btnMax.onclick = async (e) => {
+            e.stopPropagation();
+            if ((window as any).DiscordNative?.window?.maximize) {
+                if (isMaximized && (window as any).DiscordNative.window.restore) {
+                    (window as any).DiscordNative.window.restore();
+                    isMaximized = false;
+                } else {
+                    (window as any).DiscordNative.window.maximize();
+                    isMaximized = true;
+                }
+            } else if (Native?.maximizeCurrentWindow) {
+                isMaximized = await Native.maximizeCurrentWindow();
+            }
+            renderMaxIcon();
+        };
+
+        const btnClose = document.createElement("button");
+        btnClose.className = "nc-mi-win-btn nc-mi-win-btn--close";
+        btnClose.setAttribute("aria-label", "Close");
+        btnClose.title = t("Close window");
+        btnClose.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12"><polygon fill="currentColor" fill-rule="evenodd" points="11 1.576 10.424 1 6 5.424 1.576 1 1 1.576 5.424 6 1 10.424 1.576 11 6 6.576 10.424 11 11 10.424 6.576 6"></polygon></svg>`;
+        btnClose.onclick = (e) => {
+            e.stopPropagation();
+            if ((window as any).DiscordNative?.window?.close) {
+                (window as any).DiscordNative.window.close();
+            } else {
+                Native.closeCurrentWindow?.();
+            }
+        };
+
+        container.appendChild(btnMin);
+        container.appendChild(btnMax);
+        container.appendChild(btnClose);
+
+        titleBar.appendChild(container);
+    };
+
+    updateMaximized();
+    injectControls();
+
+    const observer = new MutationObserver(() => {
+        injectControls();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    window.addEventListener("resize", updateMaximized);
+
+    return () => {
+        observer.disconnect();
+        window.removeEventListener("resize", updateMaximized);
+        document.getElementById("nc-mi-window-controls")?.remove();
+    };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Plugin
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1907,8 +2017,10 @@ export default definePlugin({
     },
 
     _fluxUnsub: null as (() => void) | null,
+    _cleanupControls: null as (() => void) | null,
 
     async start() {
+        this._cleanupControls = setupInstanceWindowControls();
         await initInstanceWindowAuth();
         await loadTokenCache();
         hookEncryptAndStoreTokens();
@@ -2008,6 +2120,7 @@ export default definePlugin({
     },
 
     stop() {
+        if (this._cleanupControls) { this._cleanupControls(); this._cleanupControls = null; }
         removeHeaderBarButton("guncord-multi-instance");
         if (this._fluxUnsub) { this._fluxUnsub(); this._fluxUnsub = null; }
         if (unhookAudioWatcher) { unhookAudioWatcher(); }

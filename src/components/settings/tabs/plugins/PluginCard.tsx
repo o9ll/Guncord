@@ -458,13 +458,13 @@ function TutorialModal({
         </Tooltip>
     );
 
-    const isGuncord = !PluginMeta[plugin.name]?.userPlugin && !(plugin as any).isUserPlugin && (PluginMeta[plugin.name]?.folderName?.startsWith("src/guncordplugins/") ?? false);
+    const isGuncord = plugin.name === "GhostClient" || (!PluginMeta[plugin.name]?.userPlugin && !(plugin as any).isUserPlugin && (PluginMeta[plugin.name]?.folderName?.startsWith("src/guncordplugins/") ?? false));
     const iconType = isGuncord ? "guncord" : "other";
 
-    // The like system only applies to Guncord plugins (not Vencord/Equicord,
-    // not User Plugins), and never to required plugins (including those displayed as
-    // required because an active dependency needs them, hence the check on `disabled`).
-    const isGuncordFolderPlugin = PluginMeta[plugin.name]?.folderName?.startsWith("src/guncordplugins/") ?? false;
+    // Le système de like ne s'applique qu'aux plugins Guncord (pas Vencord/Equicord,
+    // pas User Plugins), et jamais aux plugins required (y compris ceux affichés comme
+    // required parce qu'une dépendance active en a besoin, d'où le check sur `disabled`).
+    const isGuncordFolderPlugin = plugin.name === "GhostClient" || ((PluginMeta[plugin.name]?.folderName?.startsWith("src/guncordplugins/") ?? false) && !PluginMeta[plugin.name]?.userPlugin && !(plugin as any).isUserPlugin);
     const canShowLikeBadge = isGuncordFolderPlugin && !plugin.required && !disabled;
 
     function openCreditsModal() {

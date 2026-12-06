@@ -5,9 +5,10 @@
  */
 
 import { ApplicationCommandInputType, sendBotMessage } from "@api/Commands";
+import { definePluginSettings } from "@api/Settings";
 import { UserAreaButton, UserAreaRenderProps } from "@api/UserArea";
-import { find, findStore } from "@webpack";
-import definePlugin from "@utils/types";
+import { findByProps } from "@webpack";
+import definePlugin, { OptionType } from "@utils/types";
 import {
     ChannelStore,
     ContextMenuApi,
@@ -20,13 +21,25 @@ import {
 } from "@webpack/common";
 import { t } from "../autoTranslateGuncord";
 
-let isGhostActive = false;
-let configFakeMute = true;
-let configFakeDeafen = true;
+export const settings = definePluginSettings({
+    fakeMute: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Appears as muted to others when fake voice is enabled",
+    },
+    fakeDeafen: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Appears as deafened to others when fake voice is enabled",
+    },
+    enableKeybind: {
+        type: OptionType.BOOLEAN,
+        default: true,
+        description: "Enable the keybind (Ctrl+Shift+Q) to toggle fake voice",
+    }
+});
 
-let originalProtoVSU: any = null;
-let originalProtoSend: any = null;
-let hookedProto: any = null;
+let enabled = false;
 
 function getGatewaySocket() {
     try {
@@ -37,214 +50,193 @@ function getGatewaySocket() {
     } catch {}
 
     try {
-        const store = findStore("GatewayConnectionStore")
-            ?? find((m: any) => typeof m?.getSocket === "function" && typeof m?.isTryingToConnect === "function")
-            ?? find((m: any) => typeof m?.default?.getSocket === "function");
-        const socket = store?.getSocket?.() ?? store?.default?.getSocket?.();
-        if (socket) return socket;
-    } catch {}
-
-    try {
-        const direct = find((m: any) => typeof m?.voiceStateUpdate === "function" && typeof m?.presenceUpdate === "function");
-        if (direct) return direct;
+        const wsModule = findByProps("getSocket");
+        if (wsModule?.getSocket) {
+            const s = wsModule.getSocket();
+            if (s) return s;
+        }
     } catch {}
 
     return null;
 }
 
-function hookSocket(socket: any) {
-    if (!socket) return socket;
-
-    try {
-        const proto = Object.getPrototypeOf(socket);
-        if (proto && !hookedProto) {
-            hookedProto = proto;
-
-            if (typeof proto.voiceStateUpdate === "function") {
-                originalProtoVSU = proto.voiceStateUpdate;
-                proto.voiceStateUpdate = function (args: any, ...rest: any[]) {
-                    if (isGhostActive && args) {
-                        if (configFakeDeafen) {
-                            args.selfDeaf = true;
-                            args.selfMute = true;
-                        } else if (configFakeMute) {
-                            args.selfMute = true;
-                        }
-                    }
-                    return originalProtoVSU.call(this, args, ...rest);
-                };
-            }
-
-            if (typeof proto.send === "function") {
-                originalProtoSend = proto.send;
-                proto.send = function (op: number, data: any, ...rest: any[]) {
-                    if (op === 4 && isGhostActive && data) {
-                        if (configFakeDeafen) {
-                            data.self_deaf = true;
-                            data.self_mute = true;
-                        } else if (configFakeMute) {
-                            data.self_mute = true;
-                        }
-                    }
-                    return originalProtoSend.call(this, op, data, ...rest);
-                };
-            }
+function patchSend(target: any) {
+    if (!target || typeof target.send !== "function" || target.send._fvPatched) return;
+    const orig = target.send;
+    target.send = function (op: number, data: any, ...args: any[]) {
+        // Opcode 4 = VOICE_STATE_UPDATE
+        if (op === 4 && enabled && data) {
+            if (settings.store.fakeMute) data.self_mute = true;
+            if (settings.store.fakeDeafen) data.self_deaf = true;
         }
+        return orig.apply(this, [op, data, ...args]);
+    };
+    target.send._fvPatched = true;
+    target.send._fvOrig = orig;
+}
 
-        if (typeof socket.voiceStateUpdate === "function" && socket.voiceStateUpdate !== proto?.voiceStateUpdate && !socket.__fakeVoiceHooked) {
-            socket.__fakeVoiceHooked = true;
-            const origInstVSU = socket.voiceStateUpdate;
-            socket.voiceStateUpdate = function (args: any, ...rest: any[]) {
-                if (isGhostActive && args) {
-                    if (configFakeDeafen) {
-                        args.selfDeaf = true;
-                        args.selfMute = true;
-                    } else if (configFakeMute) {
-                        args.selfMute = true;
-                    }
-                }
-                return origInstVSU.call(this, args, ...rest);
-            };
+function patchVoiceStateUpdate(target: any) {
+    if (!target || typeof target.voiceStateUpdate !== "function" || target.voiceStateUpdate._fvPatched) return;
+    const orig = target.voiceStateUpdate;
+    target.voiceStateUpdate = function (data: any, ...args: any[]) {
+        if (enabled && data) {
+            if (settings.store.fakeMute) data.selfMute = true;
+            if (settings.store.fakeDeafen) data.selfDeaf = true;
         }
+        return orig.apply(this, [data, ...args]);
+    };
+    target.voiceStateUpdate._fvPatched = true;
+    target.voiceStateUpdate._fvOrig = orig;
+}
 
-        if (typeof socket.send === "function" && socket.send !== proto?.send && !socket.__fakeVoiceSendHooked) {
-            socket.__fakeVoiceSendHooked = true;
-            const origInstSend = socket.send;
-            socket.send = function (op: number, data: any, ...rest: any[]) {
-                if (op === 4 && isGhostActive && data) {
-                    if (configFakeDeafen) {
-                        data.self_deaf = true;
-                        data.self_mute = true;
-                    } else if (configFakeMute) {
-                        data.self_mute = true;
-                    }
-                }
-                return origInstSend.call(this, op, data, ...rest);
-            };
-        }
-    } catch (e) {
-        console.error("[FakeVoice] hookSocket error:", e);
+function unpatch(target: any, prop: string) {
+    if (target && target[prop]?._fvPatched && target[prop]?._fvOrig) {
+        target[prop] = target[prop]._fvOrig;
+    }
+}
+
+function hookSocket() {
+    const socket = getGatewaySocket();
+    if (!socket) return null;
+
+    patchSend(socket);
+    patchVoiceStateUpdate(socket);
+
+    const proto = Object.getPrototypeOf(socket);
+    if (proto) {
+        patchSend(proto);
+        patchVoiceStateUpdate(proto);
     }
 
     return socket;
 }
 
 function unhookSocket() {
-    try {
-        if (hookedProto) {
-            if (originalProtoVSU) {
-                hookedProto.voiceStateUpdate = originalProtoVSU;
-                originalProtoVSU = null;
-            }
-            if (originalProtoSend) {
-                hookedProto.send = originalProtoSend;
-                originalProtoSend = null;
-            }
-            hookedProto = null;
+    const socket = getGatewaySocket();
+    if (socket) {
+        unpatch(socket, "send");
+        unpatch(socket, "voiceStateUpdate");
+        const proto = Object.getPrototypeOf(socket);
+        if (proto) {
+            unpatch(proto, "send");
+            unpatch(proto, "voiceStateUpdate");
         }
-    } catch (e) {
-        console.error("[FakeVoice] unhookSocket error:", e);
     }
 }
 
-/**
- * Instantly override the Gateway voice state with our target state.
- */
-function syncState() {
-    try {
-        const channelId = SelectedChannelStore?.getVoiceChannelId?.();
-        if (!channelId) return;
+function refreshVoiceState(isActive: boolean) {
+    const socket = hookSocket() ?? getGatewaySocket();
+    const channelId = SelectedChannelStore?.getVoiceChannelId?.();
+    const channel = channelId ? ChannelStore?.getChannel?.(channelId) : null;
 
-        const socket = getGatewaySocket();
-        if (!socket) return;
-        hookSocket(socket);
-
-        const channel = ChannelStore?.getChannel?.(channelId);
+    if (socket && channelId) {
         const guildId = channel?.guild_id ?? null;
+        const selfMute = (isActive && settings.store.fakeMute) || (MediaEngineStore?.isSelfMute?.() ?? MediaEngineStore?.isMute?.() ?? false);
+        const selfDeaf = (isActive && settings.store.fakeDeafen) || (MediaEngineStore?.isSelfDeaf?.() ?? MediaEngineStore?.isDeaf?.() ?? false);
 
-        const fakeMute = isGhostActive ? (configFakeMute || configFakeDeafen) : (MediaEngineStore?.isSelfMute?.() ?? false);
-        const fakeDeaf = isGhostActive ? configFakeDeafen : (MediaEngineStore?.isSelfDeaf?.() ?? false);
+        // 1. Native Discord voiceStateUpdate method if available
+        try {
+            if (typeof socket.voiceStateUpdate === "function") {
+                socket.voiceStateUpdate({
+                    guildId,
+                    channelId,
+                    selfMute,
+                    selfDeaf,
+                    selfVideo: false,
+                    preferredRegion: null
+                });
+            }
+        } catch {}
 
-        if (typeof socket.voiceStateUpdate === "function") {
-            socket.voiceStateUpdate({
-                guildId,
-                channelId,
-                selfMute: fakeMute,
-                selfDeaf: fakeDeaf,
-                selfVideo: false,
-                preferredRegion: null
-            });
-        } else if (typeof socket.send === "function") {
+        // 2. Gateway Opcode 4 (VOICE_STATE_UPDATE)
+        try {
             socket.send(4, {
                 guild_id: guildId,
                 channel_id: channelId,
-                self_mute: fakeMute,
-                self_deaf: fakeDeaf,
+                self_mute: selfMute,
+                self_deaf: selfDeaf,
                 self_video: false
             });
+            console.log("[FakeVoice] voice state updated to", isActive ? "fake voice" : "normal");
+        } catch (error) {
+            console.error("[FakeVoice] failed to update voice state:", error);
         }
-    } catch (e) {
-        console.error("[FakeVoice] syncState error:", e);
+    }
+}
+
+function toggleEnabled() {
+    enabled = !enabled;
+    hookSocket();
+    refreshVoiceState(enabled);
+}
+
+function handleKeyDown(event: KeyboardEvent) {
+    if (settings.store.enableKeybind && event.ctrlKey && event.shiftKey && event.code === "KeyQ") {
+        event.preventDefault();
+        toggleEnabled();
     }
 }
 
 function onVoiceChange() {
-    hookSocket(getGatewaySocket());
-    if (isGhostActive) {
-        setTimeout(syncState, 50);
-        setTimeout(syncState, 250);
+    hookSocket();
+    if (enabled) {
+        setTimeout(() => refreshVoiceState(true), 80);
     }
 }
 
-function FakeDeafenIcon({ className }: { className?: string }) {
+function FakeDeafenIcon({ className, active }: { className?: string; active?: boolean }) {
     return (
-        <svg className={className} width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M12 2C7.58 2 4 5.58 4 10V19C4 20.66 5.34 22 7 22C8.66 22 10 20.66 10 19C10 20.66 11.34 22 13 22C14.66 22 16 20.66 16 19C16 20.66 17.34 22 19 22C20.66 22 22 20.66 22 19V10C22 5.58 18.42 2 14 2H10H12Z" fill="currentColor" />
-            <circle cx="8.5" cy="10" r="1.5" fill={isGhostActive ? "#121212" : "black"} fillOpacity="0.6" />
-            <circle cx="15.5" cy="10" r="1.5" fill={isGhostActive ? "#121212" : "black"} fillOpacity="0.6" />
-            {isGhostActive && (
+            <circle cx="8.5" cy="10" r="1.5" fill={active ? "#121212" : "black"} fillOpacity="0.6" />
+            <circle cx="15.5" cy="10" r="1.5" fill={active ? "#121212" : "black"} fillOpacity="0.6" />
+            {active && (
                 <path d="M2 2L22 22" stroke="#ed4245" strokeWidth="2.5" strokeLinecap="round" />
             )}
         </svg>
     );
 }
 
-function GhostContextMenu() {
+function GhostContextMenu({ onUpdate }: { onUpdate: () => void }) {
     const [, forceUpdate] = React.useReducer((x: number) => x + 1, 0);
+
     return (
         <Menu.Menu navId="fake-voice-menu" aria-label="Fake Voice Configuration" onClose={ContextMenuApi.closeContextMenu}>
             <Menu.MenuGroup label={t("Ghost Options")}>
                 <Menu.MenuCheckboxItem
                     id="opt-both"
                     label={t("Fake Mute & Deafen")}
-                    checked={configFakeMute && configFakeDeafen}
+                    checked={settings.store.fakeMute && settings.store.fakeDeafen}
                     action={() => {
-                        const nextState = !(configFakeMute && configFakeDeafen);
-                        configFakeMute = nextState;
-                        configFakeDeafen = nextState;
+                        const nextState = !(settings.store.fakeMute && settings.store.fakeDeafen);
+                        settings.store.fakeMute = nextState;
+                        settings.store.fakeDeafen = nextState;
                         forceUpdate();
-                        if (isGhostActive) syncState();
+                        onUpdate();
+                        if (enabled) refreshVoiceState(true);
                     }}
                 />
                 <Menu.MenuSeparator />
                 <Menu.MenuCheckboxItem
                     id="opt-mute"
                     label={t("Fake Mute")}
-                    checked={configFakeMute}
+                    checked={settings.store.fakeMute}
                     action={() => {
-                        configFakeMute = !configFakeMute;
+                        settings.store.fakeMute = !settings.store.fakeMute;
                         forceUpdate();
-                        if (isGhostActive) syncState();
+                        onUpdate();
+                        if (enabled) refreshVoiceState(true);
                     }}
                 />
                 <Menu.MenuCheckboxItem
                     id="opt-deafen"
                     label={t("Fake Deafen")}
-                    checked={configFakeDeafen}
+                    checked={settings.store.fakeDeafen}
                     action={() => {
-                        configFakeDeafen = !configFakeDeafen;
+                        settings.store.fakeDeafen = !settings.store.fakeDeafen;
                         forceUpdate();
-                        if (isGhostActive) syncState();
+                        onUpdate();
+                        if (enabled) refreshVoiceState(true);
                     }}
                 />
             </Menu.MenuGroup>
@@ -254,19 +246,19 @@ function GhostContextMenu() {
 
 function FakeDeafenUserButton({ iconForeground, hideTooltips, nameplate }: UserAreaRenderProps & { hideTooltips?: boolean }) {
     const [, forceUpdate] = React.useReducer((x: number) => x + 1, 0);
+
     return (
         <UserAreaButton
             onClick={() => {
-                isGhostActive = !isGhostActive;
-                syncState();
+                toggleEnabled();
                 forceUpdate();
             }}
-            onContextMenu={(e: React.MouseEvent) => ContextMenuApi.openContextMenu(e, () => <GhostContextMenu />)}
-            tooltipText={hideTooltips ? undefined : isGhostActive ? t("Disable Fake Voice") : t("Enable Fake Voice (Right: Config)")}
-            icon={<FakeDeafenIcon className={iconForeground} />}
+            onContextMenu={(e: React.MouseEvent) => ContextMenuApi.openContextMenu(e, () => <GhostContextMenu onUpdate={forceUpdate} />)}
+            tooltipText={hideTooltips ? undefined : enabled ? t("Disable Fake Voice") : t("Enable Fake Voice (Right: Config)")}
+            icon={<FakeDeafenIcon className={iconForeground} active={enabled} />}
             role="switch"
-            aria-checked={isGhostActive}
-            redGlow={false}
+            aria-checked={enabled}
+            redGlow={enabled}
             plated={nameplate != null}
         />
     );
@@ -276,30 +268,29 @@ export default definePlugin({
     name: "FakeVoice",
     enabledByDefault: true,
     description: "Appear muted or deaf while listening. By mushzi.",
-    authors: [{ name: ".zp", id: 1020801845490356245n }],
+    authors: [{ name: "mushzi", id: 449282863582412850n }],
     dependencies: ["CommandsAPI", "UserAreaAPI"],
+    settings,
 
     start() {
-        const socket = getGatewaySocket();
-        if (socket) hookSocket(socket);
-
-        FluxDispatcher.subscribe("AUDIO_TOGGLE_SELF_MUTE", onVoiceChange);
-        FluxDispatcher.subscribe("AUDIO_TOGGLE_SELF_DEAF", onVoiceChange);
+        hookSocket();
+        window.addEventListener("keydown", handleKeyDown);
         FluxDispatcher.subscribe("VOICE_CHANNEL_SELECT", onVoiceChange);
         FluxDispatcher.subscribe("RTC_CONNECTION_STATE", onVoiceChange);
-        if (isGhostActive && SelectedChannelStore?.getVoiceChannelId?.()) {
-            syncState();
+
+        if (enabled && SelectedChannelStore?.getVoiceChannelId?.()) {
+            refreshVoiceState(true);
         }
     },
 
     stop() {
-        FluxDispatcher.unsubscribe("AUDIO_TOGGLE_SELF_MUTE", onVoiceChange);
-        FluxDispatcher.unsubscribe("AUDIO_TOGGLE_SELF_DEAF", onVoiceChange);
+        window.removeEventListener("keydown", handleKeyDown);
         FluxDispatcher.unsubscribe("VOICE_CHANNEL_SELECT", onVoiceChange);
         FluxDispatcher.unsubscribe("RTC_CONNECTION_STATE", onVoiceChange);
-        if (isGhostActive) {
-            isGhostActive = false;
-            syncState();
+
+        if (enabled) {
+            enabled = false;
+            refreshVoiceState(false);
         }
         unhookSocket();
     },
@@ -315,10 +306,11 @@ export default definePlugin({
             name: "fakemute",
             description: "Toggle Fake Mute",
             execute: async (_, ctx) => {
-                configFakeMute = !configFakeMute;
-                isGhostActive = configFakeMute;
-                syncState();
-                sendBotMessage(ctx.channel.id, { content: `**Fake Mute** is ${isGhostActive ? t("enabled") : t("disabled")}.` });
+                settings.store.fakeMute = !settings.store.fakeMute;
+                enabled = settings.store.fakeMute;
+                hookSocket();
+                refreshVoiceState(enabled);
+                sendBotMessage(ctx.channel.id, { content: `**Fake Mute** is ${enabled ? t("enabled") : t("disabled")}.` });
             },
         },
         {
@@ -326,10 +318,11 @@ export default definePlugin({
             name: "fakedeafen",
             description: "Toggle Fake Deafen",
             execute: async (_, ctx) => {
-                configFakeDeafen = !configFakeDeafen;
-                isGhostActive = configFakeDeafen;
-                syncState();
-                sendBotMessage(ctx.channel.id, { content: `**Fake Deafen** is ${isGhostActive ? t("enabled") : t("disabled")}.` });
+                settings.store.fakeDeafen = !settings.store.fakeDeafen;
+                enabled = settings.store.fakeDeafen;
+                hookSocket();
+                refreshVoiceState(enabled);
+                sendBotMessage(ctx.channel.id, { content: `**Fake Deafen** is ${enabled ? t("enabled") : t("disabled")}.` });
             },
         },
         {
@@ -337,12 +330,13 @@ export default definePlugin({
             name: "fakedeafen_mute",
             description: "Toggle Fake Deafen & Mute simultaneously",
             execute: async (_, ctx) => {
-                const next = !(configFakeMute && configFakeDeafen);
-                configFakeMute = next;
-                configFakeDeafen = next;
-                isGhostActive = next;
-                syncState();
-                sendBotMessage(ctx.channel.id, { content: `**Fake Deafen & Mute** are ${isGhostActive ? t("enabled") : t("disabled")}.` });
+                const next = !(settings.store.fakeMute && settings.store.fakeDeafen);
+                settings.store.fakeMute = next;
+                settings.store.fakeDeafen = next;
+                enabled = next;
+                hookSocket();
+                refreshVoiceState(enabled);
+                sendBotMessage(ctx.channel.id, { content: `**Fake Deafen & Mute** are ${enabled ? t("enabled") : t("disabled")}.` });
             },
         },
     ]

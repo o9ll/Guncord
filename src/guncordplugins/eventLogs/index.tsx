@@ -12,7 +12,7 @@ import { ModalCloseButton,ModalContent, ModalHeader, ModalRoot, openModal } from
 import definePlugin, { OptionType } from "@utils/types";
 import { definePluginSettings } from "@api/Settings";
 import { findByProps, findByPropsLazy } from "@webpack";
-import { ChannelStore, ContextMenuApi, FluxDispatcher, Forms, GuildStore, IconUtils, Menu, MessageStore, NavigationRouter, React, RestAPI, Select, SelectedChannelStore, showToast, Toasts, useCallback, useEffect, useMemo, UserStore, useState } from "@webpack/common";
+import { ChannelStore, ContextMenuApi, FluxDispatcher, Forms, GuildStore, IconUtils, Menu, MessageStore, NavigationRouter, React, RestAPI, Select, SelectedChannelStore, showToast, ThemeStore, Toasts, useCallback, useEffect, useMemo, UserStore, useState, useStateFromStores } from "@webpack/common";
 import { Switch } from "@components/Switch";
 
 import { t, useTranslation } from "../autoTranslateGuncord";
@@ -1097,10 +1097,20 @@ function LogsModal({ rootProps }: { rootProps: any; }) {
         }
     }, [filtered, t]);
 
+    const isLight = useStateFromStores([ThemeStore], () => {
+        if (ThemeStore?.theme === "light") return true;
+        if (typeof document !== "undefined") {
+            return document.documentElement.classList.contains("theme-light")
+                || document.body.classList.contains("theme-light")
+                || (document.getElementById("app-mount")?.classList.contains("theme-light") ?? false);
+        }
+        return false;
+    });
+
     return (
-        <ModalRoot {...rootProps} size="large">
+        <ModalRoot {...rootProps} size="large" className={`el-modal-root ${isLight ? "theme-light" : "theme-dark"}`}>
             <ModalHeader separator={false}>
-                <Forms.FormTitle tag="h4" style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "#ffffff" }}>
+                <Forms.FormTitle tag="h4" style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--header-primary, #060607)" }}>
                     Logs <span className="el-count">{logs.length}</span>
                 </Forms.FormTitle>
                 <ModalCloseButton onClick={rootProps.onClose} />

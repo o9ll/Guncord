@@ -21,25 +21,25 @@
 }
 
 .el-filter-btn {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--background-modifier-hover, rgba(255, 255, 255, 0.05));
     border: 1.5px solid transparent;
     border-radius: 6px;
     padding: 4px 10px;
     font-size: 12px;
     cursor: pointer;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--text-muted, #949ba4);
     transition: all .1s;
     font-family: inherit;
 }
 
 .el-filter-btn:hover {
-    border-color: rgba(88, 101, 242, 0.5);
-    color: rgba(255, 255, 255, 0.85);
+    border-color: var(--brand-500, #5865f2);
+    color: var(--text-normal, #dbdee1);
 }
 
 .el-filter-btn--active {
     background: var(--brand-500, #5865f2);
-    color: #fff;
+    color: #ffffff;
     border-color: transparent;
 }
 
@@ -55,10 +55,10 @@
 }
 
 .el-guild-select {
-    background: rgba(0, 0, 0, 0.25);
-    border: 1.5px solid rgba(255, 255, 255, 0.08);
+    background: var(--input-background, rgba(0, 0, 0, 0.25));
+    border: 1.5px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
     border-radius: 8px;
-    color: #fff;
+    color: var(--text-normal, #fff);
     padding: 6px 10px;
     font-size: 13px;
     font-family: inherit;
@@ -69,20 +69,20 @@
 }
 
 .el-guild-select:hover {
-    border-color: rgba(255, 255, 255, 0.2);
+    border-color: var(--interactive-hover, rgba(255, 255, 255, 0.2));
 }
 
 .el-guild-select option {
-    background: #2f3136;
-    color: #fff;
+    background: var(--background-floating, #2f3136);
+    color: var(--text-normal, #fff);
 }
 
 .el-search-input {
     flex: 1;
-    background: rgba(0, 0, 0, 0.25);
-    border: 1.5px solid rgba(255, 255, 255, 0.08);
+    background: var(--input-background, rgba(0, 0, 0, 0.25));
+    border: 1.5px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
     border-radius: 8px;
-    color: #fff;
+    color: var(--text-normal, #fff);
     padding: 6px 10px;
     font-size: 13px;
     font-family: inherit;
@@ -91,11 +91,11 @@
 }
 
 .el-search-input:focus {
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: var(--brand-500, rgba(255, 255, 255, 0.22));
 }
 
 .el-search-input::placeholder {
-    color: rgba(255, 255, 255, 0.3);
+    color: var(--text-muted, rgba(255, 255, 255, 0.3));
 }
 
 .el-clear {
@@ -218,29 +218,29 @@
 
 .el-author {
     font-weight: 600;
-    color: #fff;
+    color: var(--header-primary, #fff);
     font-size: 11px;
 }
 
 .el-sep {
-    color: rgba(255, 255, 255, 0.25);
+    color: var(--text-muted, rgba(255, 255, 255, 0.25));
     font-size: 10px;
 }
 
 .el-channel {
-    color: rgba(255, 255, 255, 0.45);
+    color: var(--text-muted, rgba(255, 255, 255, 0.45));
     font-size: 10px;
 }
 
 .el-guild {
-    color: rgba(255, 255, 255, 0.3);
+    color: var(--text-muted, rgba(255, 255, 255, 0.3));
     font-size: 10px;
 }
 
 .el-time {
     margin-left: auto;
     flex-shrink: 0;
-    color: rgba(255, 255, 255, 0.3);
+    color: var(--text-muted, rgba(255, 255, 255, 0.3));
     font-size: 10px;
 }
 
@@ -256,25 +256,25 @@
 .el-msg--deleted {
     background: rgba(237, 66, 69, .08);
     border-left: 2px solid #ed4245;
-    color: rgba(255, 255, 255, .85);
+    color: var(--text-normal, rgba(255, 255, 255, .85));
 }
 
 .el-msg--before {
     background: rgba(237, 66, 69, .06);
     border-left: 2px solid #ed4245;
-    color: rgba(255, 255, 255, .85);
+    color: var(--text-normal, rgba(255, 255, 255, .85));
 }
 
 .el-msg--after {
     background: rgba(59, 165, 92, .06);
     border-left: 2px solid #3ba55c;
-    color: rgba(255, 255, 255, .85);
+    color: var(--text-normal, rgba(255, 255, 255, .85));
 }
 
 .el-msg-label {
     font-weight: 700;
     font-size: 10px;
-    color: rgba(255, 255, 255, .35);
+    color: var(--text-muted, rgba(255, 255, 255, .35));
     flex-shrink: 0;
 }
 
@@ -286,8 +286,8 @@
 
 .el-content-text {
     font-size: 11px;
-    color: rgba(255, 255, 255, .45);
-    background: rgba(0, 0, 0, .15);
+    color: var(--text-muted, rgba(255, 255, 255, .65));
+    background: var(--background-modifier-hover, rgba(0, 0, 0, .15));
     border-radius: 3px;
     padding: 2px 6px;
 }
@@ -611,4 +611,115 @@
 .el-server-switch-wrap {
     display: flex;
     align-items: center;
+}
+
+/* Light theme overrides */
+.theme-light .el-filter-btn,
+[data-theme="light"] .el-filter-btn {
+    background: rgba(0, 0, 0, 0.05) !important;
+    border-color: rgba(0, 0, 0, 0.08) !important;
+    color: var(--text-muted, #4e5058) !important;
+}
+
+.theme-light .el-filter-btn:hover,
+[data-theme="light"] .el-filter-btn:hover {
+    background: rgba(0, 0, 0, 0.09) !important;
+    border-color: var(--brand-500, #5865f2) !important;
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .el-filter-btn--active,
+[data-theme="light"] .el-filter-btn--active {
+    background: var(--brand-500, #5865f2) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+
+.theme-light .el-content-text,
+[data-theme="light"] .el-content-text {
+    background: var(--background-secondary, rgba(0, 0, 0, 0.05)) !important;
+    color: var(--text-normal, #313338) !important;
+}
+
+.theme-light .el-author,
+[data-theme="light"] .el-author {
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .el-channel,
+[data-theme="light"] .el-channel,
+.theme-light .el-guild,
+[data-theme="light"] .el-guild,
+.theme-light .el-time,
+[data-theme="light"] .el-time {
+    color: var(--text-muted, #4e5058) !important;
+}
+
+.theme-light .el-sep,
+[data-theme="light"] .el-sep {
+    color: var(--text-muted, #747f8d) !important;
+}
+
+.theme-light .el-guild-select,
+[data-theme="light"] .el-guild-select,
+.theme-light .el-search-input,
+[data-theme="light"] .el-search-input {
+    background: var(--input-background, #ebedef) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.12)) !important;
+    color: var(--text-normal, #313338) !important;
+}
+
+.theme-light .el-guild-select option,
+[data-theme="light"] .el-guild-select option {
+    background: var(--background-secondary, #f2f3f5) !important;
+    color: var(--text-normal, #313338) !important;
+}
+
+.theme-light .el-search-input::placeholder,
+[data-theme="light"] .el-search-input::placeholder {
+    color: var(--text-muted, #747f8d) !important;
+}
+
+.theme-light .el-pagination button,
+[data-theme="light"] .el-pagination button {
+    background: var(--background-secondary, #e3e5e8) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.1)) !important;
+    color: var(--text-normal, #313338) !important;
+}
+
+.theme-light .el-pagination button:not(:disabled):hover,
+[data-theme="light"] .el-pagination button:not(:disabled):hover {
+    background: var(--background-modifier-hover, rgba(0, 0, 0, 0.08)) !important;
+}
+
+.theme-light .el-pagination,
+[data-theme="light"] .el-pagination {
+    color: var(--text-muted, #4e5058) !important;
+}
+
+.theme-light .el-action-chip,
+[data-theme="light"] .el-action-chip {
+    background: rgba(0, 0, 0, 0.04) !important;
+    border-color: rgba(0, 0, 0, 0.09) !important;
+    color: var(--text-muted, #4e5058) !important;
+}
+
+.theme-light .el-action-chip:hover:not(:disabled),
+[data-theme="light"] .el-action-chip:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.08) !important;
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .el-content-text,
+.theme-light.el-modal-root .el-content-text,
+.el-modal-root.theme-light .el-content-text,
+[data-theme="light"] .el-content-text {
+    background: var(--background-secondary, #f2f3f5) !important;
+    color: var(--text-normal, #313338) !important;
+    border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+}
+
+.theme-light .el-row:hover,
+[data-theme="light"] .el-row:hover {
+    background: var(--background-modifier-hover, rgba(0, 0, 0, 0.04)) !important;
 }

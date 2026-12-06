@@ -27,6 +27,13 @@ export function debounce<T extends Function>(func: T, delay = 300): T {
     let timeout: NodeJS.Timeout;
     return function (...args: any[]) {
         clearTimeout(timeout);
-        timeout = setTimeout(() => { func(...args); }, delay);
+        timeout = setTimeout(() => {
+            try {
+                const res = func(...args);
+                if (res && typeof res.catch === "function") {
+                    res.catch(() => { });
+                }
+            } catch { }
+        }, delay);
     } as any;
 }

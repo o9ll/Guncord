@@ -147,12 +147,15 @@ if (!IS_VANILLA) {
 
     if (instanceUserId) {
         try {
-            const instDir = process.env.GUNCORD_INSTANCE_DIR || join(app.getPath("appData"), `Guncord-Instance-${instanceUserId}`);
+            const appDataDir = app.getPath("appData") || (process.env.APPDATA ?? "");
+            const instDir = process.env.GUNCORD_INSTANCE_DIR || join(appDataDir, `Guncord-Instance-${instanceUserId}`);
             const possiblePaths = [
+                process.env.GUNCORD_INSTANCE_DIR && join(process.env.GUNCORD_INSTANCE_DIR, "guncord-instance.json"),
+                process.env.GUNCORD_INSTANCE_DIR && join(process.env.GUNCORD_INSTANCE_DIR, "discord", "guncord-instance.json"),
                 join(instDir, "guncord-instance.json"),
                 join(instDir, "discord", "guncord-instance.json"),
                 join(app.getPath("userData"), "guncord-instance.json")
-            ];
+            ].filter(Boolean) as string[];
             for (const p of possiblePaths) {
                 if (fsExistsSync(p)) {
                     instanceConfig = JSON.parse(readFileSync(p, "utf-8"));

@@ -22,7 +22,7 @@ import { classes } from "@utils/misc";
 import definePlugin, { OptionType } from "@utils/types";
 import { Message } from "@vencord/discord-types";
 import { findCssClassesLazy } from "@webpack";
-import { ChannelStore, FluxDispatcher, Menu, MessageStore, Parser, SelectedChannelStore, Timestamp, UserStore, useStateFromStores } from "@webpack/common";
+import { ChannelStore, FluxDispatcher, Menu, MessageStore, Parser, SelectedChannelStore, Timestamp, Toasts, UserStore, useStateFromStores } from "@webpack/common";
 
 import overlayStyle from "./deleteStyleOverlay.css?managed";
 import textStyle from "./deleteStyleText.css?managed";
@@ -63,40 +63,48 @@ for (const [chId, ids] of Object.entries(initialDeletedData.channels)) {
 let saveTimeout: any = null;
 const MAX_PERSISTED_IDS = 3000;
 
-function savePersistedDeletedData() {
+export function flushPersistedDeletedData() {
+    if (saveTimeout) {
+        clearTimeout(saveTimeout);
+        saveTimeout = null;
+    }
+    try {
+        let idsToSave = Array.from(deletedMessageIds);
+        if (idsToSave.length > MAX_PERSISTED_IDS) {
+            idsToSave = idsToSave.slice(idsToSave.length - MAX_PERSISTED_IDS);
+        }
+
+        const channels: Record<string, string[]> = {};
+        for (const [chId, set] of channelDeletedMap.entries()) {
+            if (set.size > 0) {
+                const arr = Array.from(set);
+                channels[chId] = arr.length > 500 ? arr.slice(arr.length - 500) : arr;
+            }
+        }
+        const attachments = Array.from(deletedAttachmentIds);
+        const data: PersistedDeletedData = {
+            ids: idsToSave,
+            channels,
+            attachments: attachments.length > 2000 ? attachments.slice(attachments.length - 2000) : attachments
+        };
+        localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(data));
+    } catch {}
+}
+
+export function savePersistedDeletedData(immediate = false) {
+    if (immediate) {
+        flushPersistedDeletedData();
+        return;
+    }
     if (saveTimeout) return;
     saveTimeout = setTimeout(() => {
         saveTimeout = null;
-        const doSave = () => {
-            try {
-                let idsToSave = Array.from(deletedMessageIds);
-                if (idsToSave.length > MAX_PERSISTED_IDS) {
-                    idsToSave = idsToSave.slice(idsToSave.length - MAX_PERSISTED_IDS);
-                }
+        flushPersistedDeletedData();
+    }, 150);
+}
 
-                const channels: Record<string, string[]> = {};
-                for (const [chId, set] of channelDeletedMap.entries()) {
-                    if (set.size > 0) {
-                        const arr = Array.from(set);
-                        channels[chId] = arr.length > 500 ? arr.slice(arr.length - 500) : arr;
-                    }
-                }
-                const attachments = Array.from(deletedAttachmentIds);
-                const data: PersistedDeletedData = {
-                    ids: idsToSave,
-                    channels,
-                    attachments: attachments.length > 2000 ? attachments.slice(attachments.length - 2000) : attachments
-                };
-                localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(data));
-            } catch {}
-        };
-
-        if (typeof (window as any).requestIdleCallback === "function") {
-            (window as any).requestIdleCallback(doSave, { timeout: 2000 });
-        } else {
-            doSave();
-        }
-    }, 2500);
+if (typeof window !== "undefined") {
+    window.addEventListener("beforeunload", () => flushPersistedDeletedData());
 }
 
 export function recordDeleted(id: string, channelId?: string, attachments?: any[]) {
@@ -115,7 +123,7 @@ export function recordDeleted(id: string, channelId?: string, attachments?: any[
             if (a?.id) deletedAttachmentIds.add(String(a.id));
         });
     }
-    savePersistedDeletedData();
+    savePersistedDeletedData(true);
 }
 
 export function recordDeletedBulk(items: { id: string; channelId?: string; attachments?: any[]; }[]) {
@@ -137,7 +145,7 @@ export function recordDeletedBulk(items: { id: string; channelId?: string; attac
             }
         }
     }
-    savePersistedDeletedData();
+    savePersistedDeletedData(true);
 }
 
 export function removeDeleted(id: string, channelId?: string) {
@@ -351,7 +359,7 @@ const patchChannelContextMenu: NavContextMenuPatchCallback = (
     if (!targetChannelId) return;
 
     const messages = getChannelMessages(targetChannelId);
-    const hasDeleted = messages?.some(msg => msg?.deleted || isDeleted(msg?.id) || msg?.editHistory?.length) || hasDeletedForChannel(targetChannelId);
+    const hasDeleted = (messages && messages.length > 0 && messages.some(msg => msg?.deleted || isDeleted(msg?.id) || msg?.editHistory?.length)) || hasDeletedForChannel(targetChannelId) || Boolean(channel?.isDM?.() || channel?.isGroupDM?.() || user);
     if (!hasDeleted) return;
 
     const clearMenuItem = (
@@ -360,9 +368,9 @@ const patchChannelContextMenu: NavContextMenuPatchCallback = (
             key="vc-ml-clear-channel"
             label={t("Clear Message Logs") || t("Clear Message Log")}
             color="danger"
-            action={() => {
+            action={async () => {
                 const affectedIds = new Set<string>();
-                messages.forEach(msg => {
+                messages?.forEach(msg => {
                     if (msg?.deleted || isDeleted(msg.id)) {
                         affectedIds.add(msg.id);
                         removeDeleted(msg.id, targetChannelId);
@@ -401,6 +409,12 @@ const patchChannelContextMenu: NavContextMenuPatchCallback = (
                 }
                 clearDeletedForChannel(targetChannelId);
 
+                // Clear from in-memory cacheSentMessages in enhancedLogic
+                try {
+                    const { clearCacheSentMessagesForChannel } = await import("./enhancedLogic");
+                    clearCacheSentMessagesForChannel(targetChannelId);
+                } catch {}
+
                 // Force immediate UI update for all affected messages
                 Promise.resolve().then(() =>
                     Promise.resolve().then(() => {
@@ -410,12 +424,18 @@ const patchChannelContextMenu: NavContextMenuPatchCallback = (
                     })
                 );
 
-                // Also clear from IndexedDB so they don't reappear when scrolling up
-                import("./db").then(async ({ getMessagesForChannelIDB, deleteMessagesBulkIDB }) => {
-                    const channelMessages = await getMessagesForChannelIDB(targetChannelId);
-                    if (channelMessages.length > 0) {
-                        await deleteMessagesBulkIDB(channelMessages.map(m => m.message_id));
-                    }
+                // Deep clear from IndexedDB so they never reappear when scrolling up
+                try {
+                    const { deleteMessagesForChannelIDB } = await import("./db");
+                    await deleteMessagesForChannelIDB(targetChannelId);
+                } catch (e) {
+                    new Logger("MessageLogger").error("Failed to delete channel messages from IDB", e);
+                }
+
+                Toasts.show({
+                    type: Toasts.Type.SUCCESS,
+                    message: t("Cleared message logs for this conversation."),
+                    id: Toasts.genId()
                 });
             }}
         />
@@ -428,13 +448,91 @@ const patchChannelContextMenu: NavContextMenuPatchCallback = (
     );
 
     if (cleanerGroup && Array.isArray(cleanerGroup.props?.children)) {
-        // Insert right into cleaner group alongside clean messages
         cleanerGroup.props.children.push(clearMenuItem);
     } else {
         const topGroup = (
             <Menu.MenuGroup key="vc-ml-clear-top-group">
                 {clearMenuItem}
                 <Menu.MenuSeparator key="separator-ml-clear-top" />
+            </Menu.MenuGroup>
+        );
+        children.unshift(topGroup);
+    }
+};
+
+const patchGuildContextMenu: NavContextMenuPatchCallback = (
+    children,
+    ctx: { guild?: any; } = {},
+) => {
+    const guildId = ctx.guild?.id;
+    if (!guildId) return;
+
+    const clearGuildMenuItem = (
+        <Menu.MenuItem
+            id="vc-ml-clear-guild"
+            key="vc-ml-clear-guild"
+            label={t("Clear Server Logs") || "Clear Server Logs"}
+            color="danger"
+            action={async () => {
+                try {
+                    const { clearCacheSentMessagesForGuild } = await import("./enhancedLogic");
+                    clearCacheSentMessagesForGuild(guildId);
+
+                    const { deleteMessagesForGuildIDB } = await import("./db");
+                    await deleteMessagesForGuildIDB(guildId);
+
+                    // Clear channelDeletedMap & deletedMessageIds for channels in this guild
+                    for (const [chId, set] of Array.from(channelDeletedMap.entries())) {
+                        const ch = ChannelStore.getChannel(chId);
+                        if (ch?.guild_id === guildId) {
+                            set.forEach(id => {
+                                removeDeleted(id, chId);
+                            });
+                            clearDeletedForChannel(chId);
+                        }
+                    }
+
+                    // If active channel belongs to this guild, dispatch MESSAGE_DELETE to immediately clear view
+                    const currentChannelId = SelectedChannelStore.getChannelId();
+                    const currentChannel = ChannelStore.getChannel(currentChannelId);
+                    if (currentChannel?.guild_id === guildId) {
+                        const messages = getChannelMessages(currentChannelId);
+                        messages?.forEach(msg => {
+                            if (msg?.deleted || isDeleted(msg.id)) {
+                                FluxDispatcher.dispatch({
+                                    type: "MESSAGE_DELETE",
+                                    channelId: currentChannelId,
+                                    id: msg.id,
+                                    mlDeleted: true,
+                                });
+                            }
+                        });
+                    }
+
+                    Toasts.show({
+                        type: Toasts.Type.SUCCESS,
+                        message: t("Cleared all message logs for this server."),
+                        id: Toasts.genId()
+                    });
+                } catch (err) {
+                    new Logger("MessageLogger").error("Failed to clear server logs", err);
+                }
+            }}
+        />
+    );
+
+    const cleanerGroup = children.find(c =>
+        c?.key?.includes?.("cleaner-top-group") ||
+        (Array.isArray(c?.props?.children) && c.props.children.some((i: any) => i?.key?.includes?.("clean-") || i?.props?.id?.includes?.("clean")))
+    );
+
+    if (cleanerGroup && Array.isArray(cleanerGroup.props?.children)) {
+        cleanerGroup.props.children.push(clearGuildMenuItem);
+    } else {
+        const topGroup = (
+            <Menu.MenuGroup key="vc-ml-clear-guild-group">
+                {clearGuildMenuItem}
+                <Menu.MenuSeparator key="separator-ml-clear-guild" />
             </Menu.MenuGroup>
         );
         children.unshift(topGroup);
@@ -822,6 +920,7 @@ export default definePlugin({
         "thread-context": patchChannelContextMenu,
         "gdm-context": patchChannelContextMenu,
         "user-context": patchChannelContextMenu,
+        "guild-context": patchGuildContextMenu,
     },
 
     start() {
@@ -838,9 +937,22 @@ export default definePlugin({
                 await initIDB();
                 const deletedRecords = await db?.getAllFromIndex("messages", "by_status", DBMessageStatus.DELETED);
                 const ghostRecords = await db?.getAllFromIndex("messages", "by_status", DBMessageStatus.GHOST_PINGED);
+                const bulkItems: { id: string; channelId?: string; attachments?: any[]; }[] = [];
                 [...(deletedRecords || []), ...(ghostRecords || [])].forEach(r => {
-                    recordDeleted(r.message_id, r.channel_id, r.message?.attachments);
+                    bulkItems.push({ id: r.message_id, channelId: r.channel_id, attachments: r.message?.attachments });
                 });
+                recordDeletedBulk(bulkItems);
+                flushPersistedDeletedData();
+
+                // Force active channel messages to re-evaluate styles immediately without requiring mouse hover
+                const activeChannelId = SelectedChannelStore.getChannelId();
+                if (activeChannelId && channelDeletedMap.has(activeChannelId)) {
+                    FluxDispatcher.dispatch({
+                        type: "MESSAGE_EXPLICIT_CONTENT_SCAN_TIMEOUT",
+                        messageId: "0",
+                        channelId: activeChannelId
+                    });
+                }
             } catch (e) {
                 Flogger.error("Failed to load deleted records on startup", e);
             }
@@ -857,6 +969,15 @@ export default definePlugin({
     recordDeleted,
     removeDeleted,
     clearDeletedForChannel,
+    flushPersistedDeletedData,
+
+    markMessageDeleted(msg: any) {
+        if (!msg) return;
+        if (!msg.deleted) msg.deleted = true;
+        if (Array.isArray(msg.attachments)) {
+            msg.attachments.forEach((a: any) => { a.deleted = true; });
+        }
+    },
 
     initMessage(msg: any, raw: any) {
         if (!msg) return;
@@ -1076,6 +1197,15 @@ export default definePlugin({
                 message?.author?.discriminator === "0000"
             );
 
+            const channelId = message?.channel_id ?? message?.channelId;
+            const channel = ChannelStore.getChannel(channelId);
+            const isDM = Boolean(
+                channel?.isDM?.() ||
+                channel?.isGroupDM?.() ||
+                (!channel?.guild_id && !message?.guild_id && !message?.guildId)
+            );
+
+            if (isBot && !isDM) return true;
             if (ignoreBots && isBot) return true;
             if (ignoreWebhooks && (message?.webhook_id || message?.webhookId)) return true;
 
@@ -1216,10 +1346,10 @@ export default definePlugin({
                 {
                     match: /(?<=\.\.\.\i\.toJS\(\),)(?=author:)/,
                     replace:
-                        "deleted: arguments[1]?.deleted," +
-                        "editHistory: arguments[1]?.editHistory," +
+                        "deleted: Boolean(arguments[1]?.deleted ?? arguments[0]?.deleted ?? $self.isDeleted?.(arguments[0]?.id ?? arguments[1]?.id))," +
+                        "editHistory: arguments[1]?.editHistory ?? arguments[0]?.editHistory," +
                         "firstEditTimestamp: new Date(arguments[1]?.firstEditTimestamp ?? arguments[0]?.editedTimestamp ?? arguments[0]?.timestamp)," +
-                        "diffViewDisabled: arguments[1]?.diffViewDisabled,",
+                        "diffViewDisabled: arguments[1]?.diffViewDisabled ?? arguments[0]?.diffViewDisabled,",
                 },
             ],
         },
@@ -1243,7 +1373,7 @@ export default definePlugin({
                     // Append messagelogger-deleted to classNames if deleted
                     match: /\)\("li",\{(.+?),className:/,
                     replace:
-                        ')("li",{$1,className:((arguments[0]?.message?.deleted || $self.isDeleted?.(arguments[0]?.message?.id)) ? "messagelogger-deleted " : "")+',
+                        ')("li",{$1,className:((arguments[0]?.message?.deleted || $self.isDeleted?.(arguments[0]?.message?.id)) ? ($self.markMessageDeleted?.(arguments[0]?.message), "messagelogger-deleted ") : "")+',
                 },
             ],
         },

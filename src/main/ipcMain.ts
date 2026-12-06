@@ -12,7 +12,7 @@ import { debounce } from "@shared/debounce";
 import { IpcEvents } from "@shared/IpcEvents";
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, nativeTheme, screen, shell, systemPreferences } from "electron";
 import monacoHtml from "file://monacoWin.html?minify&base64";
-import { FSWatcher, mkdirSync, readFileSync, watch, writeFileSync } from "fs";
+import { existsSync, FSWatcher, mkdirSync, readFileSync, watch, writeFileSync } from "fs";
 import { open, readdir, readFile, unlink } from "fs/promises";
 import { join, normalize } from "path";
 import { registerCspIpcHandlers } from "./csp/manager";
@@ -1238,22 +1238,32 @@ ipcMain.handle(IpcEvents.INIT_FILE_WATCHERS, (event) => {
 
     open(QUICK_CSS_PATH, "a+").then(fd => {
         fd.close();
-        if (sender.isDestroyed()) return; // Race condition guard
+        if (sender.isDestroyed() || sender.isCrashed()) return; // Race condition guard
         quickCssWatcher = watch(QUICK_CSS_PATH, { persistent: false }, debounce(async () => {
-            if (!sender.isDestroyed())
-                sender.postMessage(IpcEvents.QUICK_CSS_UPDATE, await readCss());
+            try {
+                if (!sender.isDestroyed() && !sender.isCrashed()) {
+                    const css = await readCss();
+                    if (!sender.isDestroyed() && !sender.isCrashed()) {
+                        sender.postMessage(IpcEvents.QUICK_CSS_UPDATE, css);
+                    }
+                }
+            } catch { }
         }, 50));
     }).catch(() => { });
 
     const themesWatcher = watch(THEMES_DIR, { persistent: false }, debounce(() => {
-        if (!sender.isDestroyed())
-            sender.postMessage(IpcEvents.THEME_UPDATE, void 0);
+        try {
+            if (!sender.isDestroyed() && !sender.isCrashed())
+                sender.postMessage(IpcEvents.THEME_UPDATE, void 0);
+        } catch { }
     }));
 
     if (IS_DEV) {
         rendererCssWatcher = watch(RENDERER_CSS_PATH, { persistent: false }, async () => {
-            if (!sender.isDestroyed())
-                sender.postMessage(IpcEvents.RENDERER_CSS_UPDATE, await readFile(RENDERER_CSS_PATH, "utf-8"));
+            try {
+                if (!sender.isDestroyed() && !sender.isCrashed())
+                    sender.postMessage(IpcEvents.RENDERER_CSS_UPDATE, await readFile(RENDERER_CSS_PATH, "utf-8"));
+            } catch { }
         });
     }
 
@@ -1556,7 +1566,6 @@ ipcMain.handle(IpcEvents.GUNCORD_DOWNLOAD_AND_RUN, async (event, url: string) =>
 ipcMain.handle(IpcEvents.CHECK_VB_CABLE, async (event) => {
     if (!validateSender(event)) throw new Error("Unauthorized IPC invocation");
     if (process.platform !== "win32") return { installed: false };
-    const { existsSync } = require("fs");
 
     const p1 = "C:\\Program Files\\VB\\CABLE\\VBCABLE_ControlPanel.exe";
     const p2 = "C:\\Program Files (x86)\\VB\\Cable\\VBCABLE_ControlPanel.exe";
@@ -1570,14 +1579,14 @@ ipcMain.handle(IpcEvents.INSTALL_VB_CABLE, async (event) => {
     const { spawn } = require("child_process");
     const os = require("os");
     const path = require("path");
-    const fs = require("fs");
+    const fsMod = require("fs");
 
     const zipUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip";
     const tmpDir = path.join(os.tmpdir(), "Guncord-VBCable");
     const tmpZip = path.join(os.tmpdir(), "VBCABLE_Driver_Pack45.zip");
 
-    try { if (fs.existsSync(tmpDir)) fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
-    fs.mkdirSync(tmpDir, { recursive: true });
+    try { if (existsSync(tmpDir)) fsMod.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
+    mkdirSync(tmpDir, { recursive: true });
 
     try {
         await new Promise<void>((resolve, reject) => {
@@ -1595,7 +1604,7 @@ ipcMain.handle(IpcEvents.INSTALL_VB_CABLE, async (event) => {
         });
 
         const installerPath = path.join(tmpDir, "VBCABLE_Setup_x64.exe");
-        if (!fs.existsSync(installerPath)) {
+        if (!existsSync(installerPath)) {
             return { success: false, error: "Installer not found after extraction" };
         }
 
@@ -1632,8 +1641,8 @@ ipcMain.handle(IpcEvents.INSTALL_VB_CABLE, async (event) => {
         console.error("[Guncord] VBCable install failed:", err);
         return { success: false, error: "Installation failed: " + (err.message || err) };
     } finally {
-        try { fs.unlinkSync(tmpZip); } catch {}
-        try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+        try { fsMod.unlinkSync(tmpZip); } catch {}
+        try { fsMod.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
     }
 });
 

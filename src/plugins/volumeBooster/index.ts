@@ -47,17 +47,16 @@ export default definePlugin({
         {
             find: "#{intl::USER_VOLUME}",
             replacement: {
-                // FIXME: Stable compat: (?:\i\.\i|200 or 100), keep only 200 or 100
-                match: /(?<=maxValue:)\i\.isPlatformEmbedded\?(\i\.\i|200):(?:\i\.\i|100)(?=,)/,
-                replace: (_, higherMaxVolume) => `${higherMaxVolume}*$self.settings.store.multiplier`
+                match: /(?<=maxValue:)(?:(?:(?:\i(?:\.\i)?)?\?(\i(?:\.\i)?|\d+):(?:\d+|\i(?:\.\i)?))|(\d+))(?=,)/,
+                replace: (_, m1, m2) => `${m1 || m2}*$self.settings.store.multiplier`
             }
         },
         // Change the max volume for sliders to allow for values above 200
         {
             find: "currentVolume:",
             replacement: {
-                match: /(?<=maxValue:)\i\.\i\?(\d+?):\d+?(?=,)/,
-                replace: (_, higherMaxVolume) => `${higherMaxVolume}*$self.settings.store.multiplier`
+                match: /(?<=maxValue:)(?:(?:(?:\i(?:\.\i)?)?\?(\i(?:\.\i)?|\d+):(?:\d+|\i(?:\.\i)?))|(\d+))(?=,)/,
+                replace: (_, m1, m2) => `${m1 || m2}*$self.settings.store.multiplier`
             }
         },
         // Patches needed for web/vesktop

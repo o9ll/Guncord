@@ -112,20 +112,26 @@ async function killZombieServer(): Promise<void> {
             if (process.platform === "win32" && await ping()) {
                 try {
                     await new Promise<void>(res => {
-                        childProcess.exec(`netstat -ano | findstr :${PORT}`, (err, stdout) => {
-                            if (!err && stdout) {
-                                for (const line of stdout.split("\n")) {
-                                    const parts = line.trim().split(/\s+/);
-                                    const pid = parts[parts.length - 1];
-                                    if (pid && !isNaN(Number(pid)) && Number(pid) > 0 && Number(pid) !== process.pid) {
-                                        try {
-                                            childProcess.spawn("taskkill", ["/F", "/PID", pid], { windowsHide: true });
-                                        } catch { }
-                                    }
+                        const child = childProcess.spawn("netstat", ["-ano"], {
+                            windowsHide: true,
+                            stdio: ["ignore", "pipe", "ignore"]
+                        });
+                        let output = "";
+                        child.stdout?.on("data", (d: Buffer) => output += d.toString());
+                        child.on("close", () => {
+                            for (const line of output.split("\n")) {
+                                if (!line.includes(`:${PORT}`)) continue;
+                                const parts = line.trim().split(/\s+/);
+                                const pid = parts[parts.length - 1];
+                                if (pid && !isNaN(Number(pid)) && Number(pid) > 0 && Number(pid) !== process.pid) {
+                                    try {
+                                        childProcess.spawn("taskkill", ["/F", "/PID", pid], { windowsHide: true, stdio: "ignore" });
+                                    } catch { }
                                 }
                             }
                             res();
                         });
+                        child.on("error", () => res());
                     });
                 } catch { }
                 await new Promise(r => setTimeout(r, 400));

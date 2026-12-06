@@ -14,11 +14,22 @@
 }
 
 .backpack-popout svg {
-    color: var(--interactive-normal, #b5bac1) !important;
+    color: var(--interactive-icon-default, var(--interactive-normal)) !important;
+    fill: currentColor !important;
 }
 
 .backpack-popout svg:hover {
-    color: var(--interactive-hover, #dbdee1) !important;
+    color: var(--interactive-icon-hover, var(--interactive-hover)) !important;
+}
+
+.theme-light .backpack-popout svg,
+[data-theme="light"] .backpack-popout svg {
+    color: var(--interactive-icon-default, var(--interactive-normal, #4e5058)) !important;
+}
+
+.theme-light .backpack-popout svg:hover,
+[data-theme="light"] .backpack-popout svg:hover {
+    color: var(--interactive-icon-hover, var(--interactive-hover, #313338)) !important;
 }
 
 .backpack-popout-header {

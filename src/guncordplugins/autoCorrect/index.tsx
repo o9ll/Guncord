@@ -65,6 +65,12 @@ export const settings = definePluginSettings({
         ],
         default: "low",
     },
+    blacklistedWords: {
+        type: OptionType.STRING,
+        description: "Blacklisted words that will never be corrected (comma separated)",
+        placeholder: "mdr, wsh, frr, guncord",
+        default: "",
+    },
     customApiKey: {
         type: OptionType.STRING,
         description: "Groq API Key (console.groq.com/keys) — shared with GuncordAI & VoiceDictation",
@@ -94,7 +100,7 @@ const LANG_PROMPTS: Record<string, string> = {
 };
 
 const AGGR_SUFFIX: Record<string, string> = {
-    low: " STRICT MODE (Soft — obvious mistakes only): Fix all typos, misspellings, missing accents (e.g. 'planet' -> 'planète'), missing plural 's'/'x' (e.g. 'des faute' -> 'des fautes'), and verb conjugation/ending errors (e.g. 'je fait' -> 'je fais'). DO NOT replace valid words with synonyms (keep original vocabulary), DO NOT rephrase, and DO NOT alter the sentence structure.",
+    low: " STRICT MODE (Soft — obvious mistakes only): Fix all typos, misspellings, missing accents (e.g. 'planet' -> 'planète'), missing plural 's'/'x' (e.g. 'des faute' -> 'des fautes'), and verb conjugation/ending errors (e.g. 'je fait' -> 'je fais'). DO NOT replace valid words with synonyms (keep original vocabulary), DO NOT rephrase, and DO NOT alter the sentence structure. Punctuation rules for this mode: NEVER add hyphens (-), semicolons (;) or colons (:), NEVER capitalize the first letter of the message, and NEVER add a period (.) at the end or between sentences. Keep the user's original casing and punctuation style.",
     medium: " MODE (Normal — mistakes & style): Fix spelling, plural, accent, and grammar mistakes and slightly refine the phrasing and style for better clarity and natural flow, while staying faithful to the user's intent.",
     high: " MODE (Aggressive — full rewrite & polish): Fully rewrite, polish, and optimize the sentence structure, vocabulary, and style for maximum clarity, eloquence, and fluency.",
 };
@@ -115,6 +121,156 @@ function shouldSkipCorrection(text: string): boolean {
     return false;
 }
 
+// ── Soft Mode Post-Processing ──────────────────────────────────────────────────
+
+// Segments that must never be touched (mentions, custom emojis, URLs, inline code, :shortcodes:)
+const PROTECTED_RE = /<[^>\s]+>|https?:\/\/\S+|`[^`]*`|:[a-zA-Z0-9_~]+:/g;
+
+function mapUnprotected(text: string, fn: (segment: string) => string): string {
+    let out = "";
+    let last = 0;
+    for (const m of text.matchAll(PROTECTED_RE)) {
+        const idx = m.index ?? 0;
+        out += fn(text.slice(last, idx));
+        out += m[0];
+        last = idx + m[0].length;
+    }
+    out += fn(text.slice(last));
+    return out;
+}
+
+function unprotectedText(text: string): string {
+    return text.replace(PROTECTED_RE, " ");
+}
+
+function escapeRegex(s: string): string {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Soft mode guarantees: no added "-", ";", ":", no capital letter added at the
+ * very beginning, and no "." added by the corrector.
+ */
+function applySoftRules(original: string, corrected: string): string {
+    const origPlain = unprotectedText(original);
+    let out = corrected;
+
+    if (!origPlain.includes("-")) {
+        out = mapUnprotected(out, s => s
+            .replace(/(\p{L})-(?=\p{L})/gu, "$1 ")
+            .replace(/\s*-\s*/g, " "));
+    }
+
+    if (!origPlain.includes(";")) {
+        out = mapUnprotected(out, s => s.replace(/\s*;\s*/g, " "));
+    }
+
+    if (!origPlain.includes(":")) {
+        out = mapUnprotected(out, s => s.replace(/\s*:(?!\d)\s*/g, " "));
+    }
+
+    if (!origPlain.includes(".")) {
+        // Remove every single "." added by the corrector (keep "..." ellipses).
+        // A capital letter introduced right after a removed period is lowered,
+        // unless the user already wrote that word capitalized.
+        out = mapUnprotected(out, s => s.replace(
+            /(?<!\.)\.(?!\.)(\s+|$)(\p{Lu}[\p{L}'\u2019]*)?/gu,
+            (_m, space: string, word?: string) => {
+                if (!word) return space;
+                const keepCase = new RegExp(`(^|[^\\p{L}])${escapeRegex(word)}(?![\\p{L}])`, "u").test(original);
+                return space + (keepCase ? word : word.charAt(0).toLowerCase() + word.slice(1));
+            }
+        ));
+    } else if (!original.trimEnd().endsWith(".")) {
+        const trimmed = out.trimEnd();
+        if (trimmed.endsWith(".") && !trimmed.endsWith("..")) {
+            out = trimmed.slice(0, -1);
+        }
+    }
+
+    // Collapse duplicated spaces inside unprotected segments
+    out = mapUnprotected(out, s => s.replace(/[ \t]{2,}/g, " ")).trim();
+
+    // Never capitalize the first letter if the user wrote it in lowercase
+    const origFirst = original.trimStart().charAt(0);
+    const outFirst = out.charAt(0);
+    if (origFirst && /\p{Ll}/u.test(origFirst) && /\p{Lu}/u.test(outFirst)) {
+        out = outFirst.toLowerCase() + out.slice(1);
+    }
+
+    return out;
+}
+
+// ── Blacklisted Words ──────────────────────────────────────────────────────────
+
+function getBlacklist(): string[] {
+    return (settings.store.blacklistedWords ?? "")
+        .split(/[,\n]/)
+        .map(w => w.trim())
+        .filter(Boolean);
+}
+
+function normalizeWord(word: string): string {
+    return word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+}
+
+function isOnlyBlacklisted(text: string, blacklist: string[]): boolean {
+    if (!blacklist.length) return false;
+    const set = new Set(blacklist.map(normalizeWord));
+    const words = text.trim().split(/\s+/).map(normalizeWord).filter(Boolean);
+    return words.length > 0 && words.every(w => set.has(w));
+}
+
+/**
+ * Ensures every blacklisted word written by the user is kept exactly as typed.
+ * Returns null when the words cannot be safely restored (caller keeps the original).
+ */
+function restoreBlacklisted(original: string, corrected: string, blacklist: string[]): string | null {
+    if (!blacklist.length) return corrected;
+
+    const singleWords = new Set(blacklist.filter(w => !/\s/.test(w)).map(normalizeWord).filter(Boolean));
+    const phrases = blacklist.filter(w => /\s/.test(w));
+
+    // Multi-word entries: must survive verbatim
+    for (const phrase of phrases) {
+        const idx = original.toLowerCase().indexOf(phrase.toLowerCase());
+        if (idx === -1) continue;
+        const exact = original.slice(idx, idx + phrase.length);
+        if (!corrected.includes(exact)) return null;
+    }
+
+    if (!singleWords.size) return corrected;
+
+    const origWords = original.trim().split(/\s+/);
+    const protectedOrig = origWords.filter(w => singleWords.has(normalizeWord(w)));
+    if (!protectedOrig.length) return corrected;
+
+    const parts = corrected.split(/(\s+)/);
+    const outWordIdx = parts.map((p, i) => (/^\s+$/.test(p) || p === "" ? -1 : i)).filter(i => i !== -1);
+
+    // Same word count: align positionally and put back the user's exact spelling
+    if (outWordIdx.length === origWords.length) {
+        origWords.forEach((w, i) => {
+            if (singleWords.has(normalizeWord(w))) {
+                const core = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+                const target = parts[outWordIdx[i]];
+                const lead = target.match(/^[^\p{L}\p{N}]*/u)?.[0] ?? "";
+                const trail = target.match(/[^\p{L}\p{N}]*$/u)?.[0] ?? "";
+                parts[outWordIdx[i]] = `${lead}${core}${trail}`;
+            }
+        });
+        return parts.join("");
+    }
+
+    // Different word count: only accept if every blacklisted word is still intact
+    const outCores = new Set(outWordIdx.map(i => parts[i].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")));
+    for (const w of protectedOrig) {
+        const core = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+        if (!outCores.has(core)) return null;
+    }
+    return corrected;
+}
+
 export async function correctText(text: string): Promise<string> {
     if (shouldSkipCorrection(text)) return text;
 
@@ -127,14 +283,20 @@ export async function correctText(text: string): Promise<string> {
 
     const lang = settings.store.language ?? "auto";
     const aggr = settings.store.aggressiveness ?? "low";
-    const cacheKey = `${lang}:${aggr}:${text}`;
+    const blacklist = getBlacklist();
+    if (isOnlyBlacklisted(coreText, blacklist)) return text;
+
+    const cacheKey = `${lang}:${aggr}:${blacklist.join(",")}:${text}`;
 
     const cached = getCachedCorrection(cacheKey);
     if (cached !== undefined) return cached;
 
     const basePrompt = LANG_PROMPTS[lang] ?? LANG_PROMPTS.auto;
     const aggrPrompt = AGGR_SUFFIX[aggr] ?? AGGR_SUFFIX.low;
-    const systemPrompt = `${basePrompt} ${aggrPrompt}`;
+    const blacklistPrompt = blacklist.length
+        ? ` NEVER modify, correct, translate or re-case these blacklisted words, keep them exactly as written: ${blacklist.map(w => `"${w}"`).join(", ")}.`
+        : "";
+    const systemPrompt = `${basePrompt} ${aggrPrompt}${blacklistPrompt}`;
 
     try {
         const rawResult = await groqChat({
@@ -182,6 +344,22 @@ export async function correctText(text: string): Promise<string> {
 
         if (hasTrailingAsterisk) {
             clean = clean.replace(/\*+$/, "").trimEnd();
+        }
+
+        // Soft mode: no added "-", ";", ":", no leading capital, no added "."
+        if (aggr === "low") {
+            clean = applySoftRules(coreText, clean);
+        }
+
+        // Keep blacklisted words exactly as the user typed them
+        const restored = restoreBlacklisted(coreText, clean, blacklist);
+        if (restored === null) {
+            setCachedCorrection(cacheKey, text);
+            return text;
+        }
+        clean = restored;
+
+        if (hasTrailingAsterisk) {
             if (!coreText.trimEnd().endsWith(".") && clean.endsWith(".") && !clean.endsWith("...")) {
                 clean = clean.slice(0, -1).trimEnd();
             }

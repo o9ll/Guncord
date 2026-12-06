@@ -23,13 +23,24 @@
 }
 
 .vc-plugins-setting-title {
-    color: var(--text-strong);
+    color: var(--header-primary, var(--text-strong, #ffffff));
 }
 
-.vc-plugins-setting-inline .vc-plugins-setting-description {
-    color: var(--text-subtle);
+.vc-plugins-setting-description {
+    color: var(--text-muted, var(--text-subtle, #949ba4));
 }
 
 .vc-plugins-setting-error {
     color: var(--text-feedback-critical, #FF5C5C);
+}
+
+/* Light theme overrides */
+.theme-light .vc-plugins-setting-title,
+[data-theme="light"] .vc-plugins-setting-title {
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .vc-plugins-setting-description,
+[data-theme="light"] .vc-plugins-setting-description {
+    color: var(--text-muted, #4e5058) !important;
 }

@@ -9,6 +9,38 @@ import { app, BrowserWindow, ipcMain, type NativeImage, nativeImage, safeStorage
 import { existsSync, mkdirSync, promises as fsPromises, readdirSync, readFileSync, unlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 
+export async function minimizeCurrentWindow(event: any): Promise<void> {
+    const win = BrowserWindow.fromWebContents(event?.sender);
+    if (win && !win.isDestroyed()) win.minimize();
+}
+
+export async function maximizeCurrentWindow(event: any): Promise<boolean> {
+    const win = BrowserWindow.fromWebContents(event?.sender);
+    if (win && !win.isDestroyed()) {
+        if (win.isMaximized()) {
+            win.unmaximize();
+            return false;
+        } else {
+            win.maximize();
+            return true;
+        }
+    }
+    return false;
+}
+
+export async function closeCurrentWindow(event: any): Promise<void> {
+    const win = BrowserWindow.fromWebContents(event?.sender);
+    if (win && !win.isDestroyed()) {
+        (win as any)._userRequestedClose = true;
+        win.close();
+    }
+}
+
+export async function isCurrentWindowMaximized(event: any): Promise<boolean> {
+    const win = BrowserWindow.fromWebContents(event?.sender);
+    return win && !win.isDestroyed() ? win.isMaximized() : false;
+}
+
 export async function decryptToken(_: any, encryptedToken: string): Promise<string | null> {
     return decryptTokenSync(encryptedToken);
 }
@@ -82,13 +114,31 @@ function isInstanceRunning(userId: string): boolean {
     const memPid = runningInstancePids.get(userId);
     if (memPid && isProcessAlive(memPid)) return true;
     if (memPid) runningInstancePids.delete(userId);
+    try {
+        const instanceDir = getInstanceUserDataDir(userId);
+        const pidPath = join(instanceDir, "guncord.pid");
+        if (existsSync(pidPath)) {
+            const savedPid = parseInt(readFileSync(pidPath, "utf-8").trim(), 10);
+            if (savedPid && isProcessAlive(savedPid)) {
+                runningInstancePids.set(userId, savedPid);
+                return true;
+            }
+            try { unlinkSync(pidPath); } catch {}
+        }
+    } catch {}
     return false;
 }
 
 let isExplicitAppQuit = false;
+const dependentInstancePids = new Set<number>();
 
 app.on("before-quit", () => {
     isExplicitAppQuit = true;
+    for (const pid of dependentInstancePids) {
+        try {
+            process.kill(pid);
+        } catch {}
+    }
 });
 
 export function setExplicitAppQuit(val: boolean) {
@@ -100,6 +150,9 @@ export function getExplicitAppQuit(): boolean {
 }
 
 export function hasActiveMultiInstances(): boolean {
+    for (const [, pid] of runningInstancePids) {
+        if (isProcessAlive(pid)) return true;
+    }
     for (const w of openWindows.values()) {
         if (!w.isDestroyed()) return true;
     }
@@ -985,7 +1038,7 @@ function createTokenPreload(token: string, sharedSettings: Record<string, string
         "      var dn = window.DiscordNative;",
         "      if (dn && dn.window && dn.window.close && !dn.window._miPatched) {",
         "        var orig = dn.window.close;",
-        "        dn.window.close = function(key) { if (typeof key === 'string' && key) return; if (Date.now() - lastUI < 2000) orig.apply(this, arguments); };",
+        "        dn.window.close = function(key) { if (typeof key === 'string' && key) return; orig.apply(this, arguments); };",
         "        dn.window._miPatched = true;",
         "      }",
         "    }",
@@ -994,16 +1047,20 @@ function createTokenPreload(token: string, sharedSettings: Record<string, string
         "    setInterval(patchClose, 1000);",
         "  })();",
         "  console.log('[GuncordMI] token preload active');",
+        "  void 0;",
         "})();"
     ].join("\n");
 
     // The preload file runs in the isolated Node/Electron world.
     // innerLines is embedded as a JSON string literal so it is never misinterpreted.
     const innerLiteralForNode = JSON.stringify(innerLines);
+    const preloadJsPath = JSON.stringify(join(__dirname, "preload.js"));
 
     const script = [
         "// Guncord MultiInstance — token preload",
         "(function() {",
+        "  if (globalThis.__guncord_mi_preload_loaded) return;",
+        "  globalThis.__guncord_mi_preload_loaded = true;",
         "  try {",
         "    var rawToken = " + tokenLiteral + ";",
         "    var targetUid = " + targetUserIdLiteral + ";",
@@ -1032,6 +1089,14 @@ function createTokenPreload(token: string, sharedSettings: Record<string, string
         "        .catch(function(err) { console.warn('[GuncordMI] mainWorld error:', err); });",
         "    }",
         "  } catch(e) { console.warn('[GuncordMI] preload error:', e); }",
+        "  try {",
+        "    require(" + preloadJsPath + ");",
+        "  } catch(e) {",
+        "    console.warn('[GuncordMI] failed to require preload.js:', e);",
+        "  }",
+        "  if (process.env.DISCORD_PRELOAD) {",
+        "    try { require(process.env.DISCORD_PRELOAD); } catch(e) { console.warn('[GuncordMI] failed to require DISCORD_PRELOAD:', e); }",
+        "  }",
         "})();"
     ].join("\n");
 
@@ -1122,22 +1187,6 @@ export async function openInstanceWindow(
         if (processMode === "independent") {
             // Independent Mode: Spawn separate detached process that survives main client closure
             if (isInstanceRunning(userId)) {
-                const child = spawn(process.execPath, [
-                    "--multi-instance",
-                    `--user-data-dir=${instanceDir}`,
-                    `--guncord-instance-user=${userId}`
-                ], {
-                    detached: true,
-                    stdio: "ignore",
-                    windowsHide: false,
-                    env: {
-                        ...process.env,
-                        DISCORD_USER_DATA_DIR: instanceDir,
-                        GUNCORD_INSTANCE_USER: userId,
-                        GUNCORD_INSTANCE_DIR: instanceDir
-                    }
-                });
-                child.unref();
                 return { ok: true };
             }
 
@@ -1197,11 +1246,10 @@ export async function openInstanceWindow(
                 });
             }
             child.unref();
-
             return { ok: true };
         }
 
-        // Dependent Mode (Default): Native BrowserWindow that terminates when main Guncord closes
+        // Dependent Mode (Default): Native BrowserWindow that opens instantly (<100ms)
         const existing = openWindows.get(userId);
         if (existing && !existing.isDestroyed()) {
             existing.show();
@@ -1209,11 +1257,8 @@ export async function openInstanceWindow(
             return { ok: true };
         }
 
-        // ID unique par instance - Windows groupe les fenetres par AppUserModelId
-        // En donnant un ID different a chaque fenetre, elles ne se regroupent pas
         const uniqueAppId = `guncord.instance.${userId}.${Date.now()}`;
 
-        // Session Electron isolee par userId
         const savedPartition = `persist:guncord-mi-${userId}`;
         if (blockExternalTokenAccess) {
             try {
@@ -1227,6 +1272,7 @@ export async function openInstanceWindow(
             ? `guncord-mi-${userId}-${Date.now()}`
             : savedPartition;
         const ses = session.fromPartition(partition, { cache: !blockExternalTokenAccess });
+        ses.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36");
 
         ses.webRequest.onBeforeRequest({ urls: ["*://*.discord.com/handoff*", "*://discord.com/handoff*"] }, (details, callback) => {
             callback({ cancel: true });
@@ -1257,7 +1303,10 @@ export async function openInstanceWindow(
             skipTaskbar: false,
             frame: false,
             transparent: false,
-            titleBarStyle: "hidden",
+            ...(process.platform === "darwin" ? {
+                titleBarStyle: "hidden" as const,
+                trafficLightPosition: { x: 9, y: 9 }
+            } : {}),
             autoHideMenuBar: true,
             darkTheme: true,
             backgroundColor: "#313338",
@@ -1265,7 +1314,7 @@ export async function openInstanceWindow(
             icon: currentIconPath || undefined,
             show: false,
             webPreferences: {
-                preload: join(__dirname, "preload.js"),
+                preload: preloadPath,
                 contextIsolation: true,
                 nodeIntegration: false,
                 sandbox: false,
@@ -1278,9 +1327,6 @@ export async function openInstanceWindow(
         (win as any).__isMultiInstance = true;
         (win as any).__instanceUserId = userId;
 
-        // CRITIQUE : setAppDetails DOIT etre appele immediatement apres new BrowserWindow,
-        // avant que la fenetre soit affichee. C'est ce qui empeche Windows de grouper
-        // les fenetres ensemble dans la barre des taches.
         if (process.platform === "win32") {
             try {
                 win.setAppDetails({
@@ -1307,6 +1353,9 @@ export async function openInstanceWindow(
         };
 
         win.once("ready-to-show", showWindowSafely);
+        wc.on("dom-ready", showWindowSafely);
+        wc.on("did-finish-load", showWindowSafely);
+        setTimeout(showWindowSafely, 2000);
 
         win.on("enter-html-full-screen", () => {
             if (!win.isDestroyed()) win.setFullScreen(true);
@@ -1315,8 +1364,6 @@ export async function openInstanceWindow(
             if (!win.isDestroyed()) win.setFullScreen(false);
         });
 
-        // Before closing: unregister service workers and cut gateway
-        // to stop all push notifications
         win.on("close", () => {
             if (win.isDestroyed() || wc.isDestroyed()) return;
             wc.executeJavaScript(`
@@ -1326,7 +1373,6 @@ export async function openInstanceWindow(
                         for (const r of regs) await r.unregister();
                     } catch(e) {}
                     try {
-                        // Cut Discord gateway connection
                         const ws = window.__GUNCORD_GW_WS__;
                         if (ws && ws.readyState <= 1) ws.close(4000, 'window_close');
                     } catch(e) {}
@@ -1334,10 +1380,7 @@ export async function openInstanceWindow(
             `).catch(() => {});
         });
 
-        // Enregistre les handlers IPC de contrôle de fenêtre (DISCORD_WINDOW_*) sur ce webContents
-        // Doit être fait AVANT que Discord charge son JS (dom-ready)
         const cleanupIpc = registerWindowControlIpc(win);
-        // Redirects badge/notification IPCs to THIS window (not the main window)
         const cleanupNotifIpc = registerNotificationIpc(win);
 
         win.once("closed", () => {
@@ -1345,15 +1388,12 @@ export async function openInstanceWindow(
             cleanupNotifIpc();
             openWindows.delete(userId);
             pendingInstanceAuth.delete(wcId);
-            // Nettoie les service workers de la session pour couper définitivement les notifs
             ses.clearStorageData({ storages: ["serviceworkers"] }).catch(() => {});
-            // Retire le preload de l'ensemble actif puis supprime le fichier
             activePreloads.delete(preloadPath);
             try { unlinkSync(preloadPath); } catch {}
             refreshMainWindowBadge();
         });
 
-        // Flash et badge quand il y a des notifs
         wc.on("page-title-updated", (e, title) => {
             if (win.isDestroyed()) return;
             if (process.platform === "win32") {
@@ -1369,77 +1409,6 @@ export async function openInstanceWindow(
             }
         });
 
-        // Injection du token
-        const effectiveUid = userId || getUserIdFromToken(cleanTok);
-        const encryptedTok = encryptTokenSync(cleanTok);
-        const tokensMap: Record<string, string> = {};
-        if (effectiveUid && encryptedTok) tokensMap[effectiveUid] = encryptedTok;
-        const safeTokenStr = JSON.stringify(cleanTok);
-        const safeTargetId = JSON.stringify(effectiveUid || "");
-        const safeTokensMapStr = JSON.stringify(JSON.stringify(tokensMap));
-        const rawAudio = effectiveAudio?.rawMediaEngineStore || (effectiveAudio?.fullState ? JSON.stringify(effectiveAudio.fullState) : (effectiveAudio?.defaultSettings ? JSON.stringify({ default: effectiveAudio.defaultSettings }) : ""));
-        const safeAudioStr = JSON.stringify(rawAudio || "");
-        const injectJs = `(function(){
-            try {
-                const raw = ${safeTokenStr};
-                if (!raw || raw === "undefined") return;
-                const q = JSON.stringify(raw);
-                localStorage.setItem("token", q);
-                localStorage.setItem("default_token", q);
-                const target = ${safeTargetId};
-                if (target) {
-                    localStorage.setItem("user_id_cache", JSON.stringify(target));
-                }
-                const tokensJson = ${safeTokensMapStr};
-                if (tokensJson && tokensJson !== "{}") {
-                    localStorage.setItem("tokens", tokensJson);
-                    localStorage.setItem("multiaccount_tokens", tokensJson);
-                }
-                const rawAud = ${safeAudioStr};
-                if (rawAud && rawAud.length > 5) {
-                    try {
-                        localStorage.setItem("MediaEngineStore", rawAud);
-                    } catch(e) {}
-                }
-                const uid = localStorage.getItem("user_id_cache");
-                if (uid && target && uid.replace(/"/g, "") !== target) {
-                    localStorage.removeItem("AuthenticationStore");
-                    localStorage.removeItem("MultiAccountStore");
-                }
-            } catch(e) {}
-        })();`;
-        let hasInjected = false;
-        const runInjectOnce = () => {
-            if (hasInjected || win.isDestroyed() || wc.isDestroyed()) return;
-            hasInjected = true;
-            wc.executeJavaScript(injectJs).catch(() => {});
-        };
-
-        wc.on("dom-ready", () => {
-            showWindowSafely();
-            runInjectOnce();
-        });
-        wc.on("did-finish-load", () => {
-            showWindowSafely();
-            runInjectOnce();
-        });
-        setTimeout(showWindowSafely, 3000);
-
-        // Titre de la fenetre
-        wc.on("page-title-updated", (e, title) => {
-            const cleanTitle = title.replace(/^\(\d+\)\s*/, "").replace(/\s*\[.*\]$/, "");
-            win.setTitle(`${cleanTitle} [${username || userId}]`);
-            e.preventDefault();
-        });
-
-        wc.on("will-navigate", (e, url) => {
-            if (url.includes("/handoff")) {
-                e.preventDefault();
-                return;
-            }
-            if (!/^https:\/\/(ptb\.|canary\.)?discord\.com/.test(url)) e.preventDefault();
-        });
-
         wc.setWindowOpenHandler(({ url, frameName }) => {
             if (url.includes("/handoff")) return { action: "deny" };
             if (isDiscordPopoutRequest(url, frameName)) return { action: "deny" };
@@ -1452,6 +1421,7 @@ export async function openInstanceWindow(
         win.loadURL(`https://${targetDomain}/channels/@me`).catch(err => {
             console.warn("[GuncordMI] loadURL navigation warning:", err);
         });
+
         return { ok: true };
     } catch (e: any) {
         console.error("[GuncordMI] openInstanceWindow error:", e);
@@ -1482,22 +1452,6 @@ export async function openInstanceWindowGrouped(
 
         if (processMode === "independent") {
             if (isInstanceRunning(userId)) {
-                const child = spawn(process.execPath, [
-                    "--multi-instance",
-                    `--user-data-dir=${instanceDir}`,
-                    `--guncord-instance-user=${userId}`
-                ], {
-                    detached: true,
-                    stdio: "ignore",
-                    windowsHide: false,
-                    env: {
-                        ...process.env,
-                        DISCORD_USER_DATA_DIR: instanceDir,
-                        GUNCORD_INSTANCE_USER: userId,
-                        GUNCORD_INSTANCE_DIR: instanceDir
-                    }
-                });
-                child.unref();
                 return { ok: true };
             }
 
@@ -1557,11 +1511,10 @@ export async function openInstanceWindowGrouped(
                 });
             }
             child.unref();
-
             return { ok: true };
         }
 
-        // Dependent Grouped Mode (Default): Native BrowserWindow that terminates when main Guncord closes
+        // Dependent Mode (Default)
         const existing = openGroupedWindows.get(userId);
         if (existing && !existing.isDestroyed()) {
             existing.show();
@@ -1569,7 +1522,6 @@ export async function openInstanceWindowGrouped(
             return { ok: true };
         }
 
-        // Session isolee par userId
         const savedPartition = `persist:guncord-mi-${userId}`;
         if (blockExternalTokenAccess) {
             try {
@@ -1583,6 +1535,7 @@ export async function openInstanceWindowGrouped(
             ? `guncord-mi-${userId}-${Date.now()}`
             : savedPartition;
         const ses = session.fromPartition(partition, { cache: !blockExternalTokenAccess });
+        ses.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36");
 
         ses.webRequest.onBeforeRequest({ urls: ["*://*.discord.com/handoff*", "*://discord.com/handoff*"] }, (details, callback) => {
             callback({ cancel: true });
@@ -1613,14 +1566,17 @@ export async function openInstanceWindowGrouped(
             skipTaskbar: false,
             frame: false,
             transparent: false,
-            titleBarStyle: "hidden",
+            ...(process.platform === "darwin" ? {
+                titleBarStyle: "hidden" as const,
+                trafficLightPosition: { x: 9, y: 9 }
+            } : {}),
             autoHideMenuBar: true,
             darkTheme: true,
             backgroundColor: "#313338",
             title: `Guncord [${username || userId}]`,
             show: false,
             webPreferences: {
-                preload: join(__dirname, "preload.js"),
+                preload: preloadPath,
                 contextIsolation: true,
                 nodeIntegration: false,
                 sandbox: false,
@@ -1647,6 +1603,9 @@ export async function openInstanceWindowGrouped(
         };
 
         win.once("ready-to-show", showWindowSafely);
+        wc.on("dom-ready", showWindowSafely);
+        wc.on("did-finish-load", showWindowSafely);
+        setTimeout(showWindowSafely, 2000);
 
         win.on("enter-html-full-screen", () => {
             if (!win.isDestroyed()) win.setFullScreen(true);
@@ -1655,7 +1614,6 @@ export async function openInstanceWindowGrouped(
             if (!win.isDestroyed()) win.setFullScreen(false);
         });
 
-        // Before closing: unregister service workers and cut gateway
         win.on("close", () => {
             if (win.isDestroyed() || wc.isDestroyed()) return;
             wc.executeJavaScript(`
@@ -1665,7 +1623,6 @@ export async function openInstanceWindowGrouped(
                         for (const r of regs) await r.unregister();
                     } catch(e) {}
                     try {
-                        // Coupe la connexion gateway Discord
                         const ws = window.__GUNCORD_GW_WS__;
                         if (ws && ws.readyState <= 1) ws.close(4000, 'window_close');
                     } catch(e) {}
@@ -1673,9 +1630,7 @@ export async function openInstanceWindowGrouped(
             `).catch(() => {});
         });
 
-        // Enregistre les handlers IPC de contrôle de fenêtre pour cette instance groupée
         const cleanupIpc = registerWindowControlIpc(win);
-        // Redirects badge/notification IPCs to THIS window (not the main window)
         const cleanupNotifIpc = registerNotificationIpc(win);
 
         win.once("closed", () => {
@@ -1704,75 +1659,6 @@ export async function openInstanceWindowGrouped(
             }
         });
 
-        const effectiveUid = userId || getUserIdFromToken(cleanTok);
-        const encryptedTok = encryptTokenSync(cleanTok);
-        const tokensMap: Record<string, string> = {};
-        if (effectiveUid && encryptedTok) tokensMap[effectiveUid] = encryptedTok;
-        const safeTokenStr = JSON.stringify(cleanTok);
-        const safeTargetId = JSON.stringify(effectiveUid || "");
-        const safeTokensMapStr = JSON.stringify(JSON.stringify(tokensMap));
-        const rawAudio = effectiveAudio?.rawMediaEngineStore || (effectiveAudio?.fullState ? JSON.stringify(effectiveAudio.fullState) : (effectiveAudio?.defaultSettings ? JSON.stringify({ default: effectiveAudio.defaultSettings }) : ""));
-        const safeAudioStr = JSON.stringify(rawAudio || "");
-        const injectJs = `(function(){
-            try {
-                const raw = ${safeTokenStr};
-                if (!raw || raw === "undefined") return;
-                const q = JSON.stringify(raw);
-                localStorage.setItem("token", q);
-                localStorage.setItem("default_token", q);
-                const target = ${safeTargetId};
-                if (target) {
-                    localStorage.setItem("user_id_cache", JSON.stringify(target));
-                }
-                const tokensJson = ${safeTokensMapStr};
-                if (tokensJson && tokensJson !== "{}") {
-                    localStorage.setItem("tokens", tokensJson);
-                    localStorage.setItem("multiaccount_tokens", tokensJson);
-                }
-                const rawAud = ${safeAudioStr};
-                if (rawAud && rawAud.length > 5) {
-                    try {
-                        localStorage.setItem("MediaEngineStore", rawAud);
-                    } catch(e) {}
-                }
-                const uid = localStorage.getItem("user_id_cache");
-                if (uid && target && uid.replace(/"/g, "") !== target) {
-                    localStorage.removeItem("AuthenticationStore");
-                    localStorage.removeItem("MultiAccountStore");
-                }
-            } catch(e) {}
-        })();`;
-        let hasInjected = false;
-        const runInjectOnce = () => {
-            if (hasInjected || win.isDestroyed() || wc.isDestroyed()) return;
-            hasInjected = true;
-            wc.executeJavaScript(injectJs).catch(() => {});
-        };
-
-        wc.on("dom-ready", () => {
-            showWindowSafely();
-            runInjectOnce();
-        });
-        wc.on("did-finish-load", () => {
-            showWindowSafely();
-            runInjectOnce();
-        });
-        setTimeout(showWindowSafely, 3000);
-
-        wc.on("page-title-updated", (e, title) => {
-            const cleanTitle = title.replace(/^\(\d+\)\s*/, "").replace(/\s*\[.*\]$/, "");
-            win.setTitle(`${cleanTitle} [${username || userId}]`);
-            e.preventDefault();
-        });
-
-        wc.on("will-navigate", (e, url) => {
-            if (url.includes("/handoff")) {
-                e.preventDefault();
-                return;
-            }
-            if (!/^https:\/\/(ptb\.|canary\.)?discord\.com/.test(url)) e.preventDefault();
-        });
-
         wc.setWindowOpenHandler(({ url, frameName }) => {
             if (url.includes("/handoff")) return { action: "deny" };
             if (isDiscordPopoutRequest(url, frameName)) return { action: "deny" };
@@ -1785,6 +1671,7 @@ export async function openInstanceWindowGrouped(
         win.loadURL(`https://${targetDomain}/channels/@me`).catch(err => {
             console.warn("[GuncordMI] loadURL navigation warning:", err);
         });
+
         return { ok: true };
     } catch (e: any) {
         console.error("[GuncordMI] openInstanceWindowGrouped error:", e);
@@ -1874,3 +1761,4 @@ export async function closeInstance(_: any, userId: string): Promise<void> {
         }
     } catch {}
 }
+

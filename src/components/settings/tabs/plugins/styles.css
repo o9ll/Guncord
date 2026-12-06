@@ -124,6 +124,20 @@
     color: #ff9b9b !important;
 }
 
+.theme-light .vc-plugins-reset-btn,
+[data-theme="light"] .vc-plugins-reset-btn {
+    color: #d83a3e !important;
+    background: rgba(216, 58, 62, 0.08) !important;
+    border-color: rgba(216, 58, 62, 0.3) !important;
+}
+
+.theme-light .vc-plugins-reset-btn:hover,
+[data-theme="light"] .vc-plugins-reset-btn:hover {
+    color: #b82e32 !important;
+    background: rgba(216, 58, 62, 0.15) !important;
+    border-color: rgba(216, 58, 62, 0.5) !important;
+}
+
 .vc-plugins-ecosystem-banner-buttons {
     display: flex;
     flex-direction: column;
@@ -347,6 +361,24 @@
 .vc-plugins-disable-warning:hover,
 .vc-plugin-modal-disable-warning:hover {
     background-color: color-mix(in srgb, var(--status-danger) 40%, transparent) !important;
+}
+
+.theme-light .vc-plugins-disable-warning,
+.theme-light .vc-plugin-modal-disable-warning,
+[data-theme="light"] .vc-plugins-disable-warning,
+[data-theme="light"] .vc-plugin-modal-disable-warning {
+    background-color: rgba(218, 55, 60, 0.08) !important;
+    border-color: rgba(218, 55, 60, 0.4) !important;
+    color: #da373c !important;
+}
+
+.theme-light .vc-plugins-disable-warning:hover,
+.theme-light .vc-plugin-modal-disable-warning:hover,
+[data-theme="light"] .vc-plugins-disable-warning:hover,
+[data-theme="light"] .vc-plugin-modal-disable-warning:hover {
+    background-color: rgba(218, 55, 60, 0.16) !important;
+    border-color: rgba(218, 55, 60, 0.7) !important;
+    color: #b82e32 !important;
 }
 
 .vc-plugins-confirm-reset,

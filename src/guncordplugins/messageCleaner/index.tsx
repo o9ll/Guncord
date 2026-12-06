@@ -8,7 +8,7 @@ import { addHeaderBarButton, HeaderBarButton, removeHeaderBarButton } from "@api
 import { ModalCloseButton, ModalContent, ModalRoot, openModal } from "@utils/modal";
 import definePlugin from "@utils/types";
 import { findGroupChildrenByChildId, NavContextMenuPatchCallback } from "@api/ContextMenu";
-import { Alerts, ChannelStore, Forms, GuildStore, Menu, React, RelationshipStore, RestAPI, ScrollerThin, showToast, TextInput, Toasts, UserStore } from "@webpack/common";
+import { Alerts, ChannelStore, Forms, GuildStore, Menu, React, RelationshipStore, RestAPI, ScrollerThin, showToast, TextInput, ThemeStore, Toasts, UserStore, useStateFromStores } from "@webpack/common";
 import { t } from "../autoTranslateGuncord";
 
 // ─── Icons ───────────────────────────────────────────────────────────────────
@@ -487,15 +487,15 @@ const MODAL_STYLES = `
     height: 600px;
     max-height: 80vh;
     border-radius: 12px;
-    background: #313338;
-    color: #dbdee1;
+    background: var(--modal-background, #313338) !important;
+    color: var(--text-normal, #dbdee1) !important;
     overflow: hidden;
 }
 .mcv2-header {
     display: flex;
     align-items: center;
     padding: 20px;
-    background: #2b2d31;
+    background: var(--background-secondary, #2b2d31) !important;
     gap: 12px;
 }
 .mcv2-icon-wrap {
@@ -511,35 +511,35 @@ const MODAL_STYLES = `
 .mcv2-title {
     font-size: 18px;
     font-weight: 700;
-    color: #f2f3f5;
+    color: var(--header-primary) !important;
 }
 .mcv2-subtitle {
     font-size: 13px;
-    color: #b5bac1;
+    color: var(--text-muted) !important;
 }
 .mcv2-tabs {
     display: flex;
     gap: 2px;
     padding: 0 20px;
-    background: #2b2d31;
-    border-bottom: 1px solid #1e1f22;
+    background: var(--background-secondary, #2b2d31) !important;
+    border-bottom: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
 }
 .mcv2-tab {
     padding: 12px 16px;
     font-size: 14px;
     font-weight: 500;
-    color: #b5bac1;
+    color: var(--interactive-normal, #b5bac1) !important;
     cursor: pointer;
     border-bottom: 2px solid transparent;
     transition: all 0.2s;
 }
 .mcv2-tab:hover {
-    color: #dbdee1;
-    background: rgba(255,255,255,0.02);
+    color: var(--interactive-hover, #dbdee1) !important;
+    background: var(--background-modifier-hover, rgba(255, 255, 255, 0.02)) !important;
 }
 .mcv2-tab.active {
-    color: #f2f3f5;
-    border-bottom-color: #ed4245;
+    color: var(--header-primary, #f2f3f5) !important;
+    border-bottom-color: #ed4245 !important;
 }
 .mcv2-content {
     flex: 1;
@@ -672,10 +672,13 @@ const MODAL_STYLES = `
     box-shadow: 0 0 6px rgba(237, 66, 69, 0.8);
 }
 .mcv2-setting-card {
-    background: #2b2d31;
+    background: var(--background-secondary, #2b2d31) !important;
     border-radius: 8px;
     padding: 18px;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06)) !important;
+}
+.mcv2-setting-title {
+    color: var(--header-primary) !important;
 }
 .mcv2-speed-slider {
     width: 100%;
@@ -713,6 +716,89 @@ const MODAL_STYLES = `
 }
 .mcv2-switch-btn.active .mcv2-switch-knob {
     transform: translateX(20px);
+}
+
+/* Light Theme Overrides */
+.theme-light.mcv2-root,
+.theme-light .mcv2-root,
+[data-theme="light"] .mcv2-root,
+[data-theme="light"].mcv2-root {
+    --header-primary: #060607 !important;
+    --header-secondary: #4e5058 !important;
+    --text-normal: #313338 !important;
+    --text-muted: #5c5e66 !important;
+    background: var(--modal-background, #ffffff) !important;
+    color: var(--text-normal, #313338) !important;
+}
+.theme-light .mcv2-header,
+[data-theme="light"] .mcv2-header,
+.theme-light .mcv2-tabs,
+[data-theme="light"] .mcv2-tabs,
+.theme-light.mcv2-root .mcv2-header,
+.theme-light.mcv2-root .mcv2-tabs {
+    background: var(--background-secondary, #f2f3f5) !important;
+    border-bottom-color: var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+}
+.theme-light .mcv2-title,
+[data-theme="light"] .mcv2-title,
+.theme-light.mcv2-root .mcv2-title {
+    color: #060607 !important;
+}
+.theme-light .mcv2-subtitle,
+[data-theme="light"] .mcv2-subtitle,
+.theme-light.mcv2-root .mcv2-subtitle,
+.theme-light .mcv2-tab,
+[data-theme="light"] .mcv2-tab,
+.theme-light.mcv2-root .mcv2-tab {
+    color: #4e5058 !important;
+}
+.theme-light .mcv2-setting-title,
+[data-theme="light"] .mcv2-setting-title,
+.theme-light.mcv2-root .mcv2-setting-title {
+    color: #060607 !important;
+}
+.theme-light .mcv2-tab:hover,
+[data-theme="light"] .mcv2-tab:hover {
+    color: var(--interactive-hover, #060607) !important;
+}
+.theme-light .mcv2-tab.active,
+[data-theme="light"] .mcv2-tab.active {
+    color: var(--header-primary, #060607) !important;
+}
+.theme-light .mcv2-list-item,
+[data-theme="light"] .mcv2-list-item {
+    background: var(--background-secondary, #f2f3f5) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.06)) !important;
+}
+.theme-light .mcv2-list-item:hover,
+[data-theme="light"] .mcv2-list-item:hover {
+    background: var(--background-modifier-hover, #e3e5e8) !important;
+}
+.theme-light .mcv2-item-name,
+[data-theme="light"] .mcv2-item-name {
+    color: var(--header-primary, #060607) !important;
+}
+.theme-light .mcv2-item-sub,
+[data-theme="light"] .mcv2-item-sub {
+    color: var(--text-muted, #4e5058) !important;
+}
+.theme-light .mcv2-progress-card,
+[data-theme="light"] .mcv2-progress-card,
+.theme-light .mcv2-setting-card,
+[data-theme="light"] .mcv2-setting-card {
+    background: var(--background-secondary, #f2f3f5) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+}
+.theme-light .mcv2-select-all-btn,
+[data-theme="light"] .mcv2-select-all-btn {
+    background: var(--background-secondary, #e3e5e8) !important;
+    color: var(--text-muted, #4e5058) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+}
+.theme-light .mcv2-select-all-btn:hover,
+[data-theme="light"] .mcv2-select-all-btn:hover {
+    background: var(--background-modifier-hover, #d7d9dc) !important;
+    color: var(--interactive-hover, #060607) !important;
 }
 `;
 
@@ -987,14 +1073,14 @@ function SettingsTab() {
             <div className="mcv2-setting-card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
                     <div>
-                        <div style={{ fontSize: "15px", fontWeight: 600, color: "#ffffff" }}>
+                        <div className="mcv2-setting-title" style={{ fontSize: "15px", fontWeight: 600 }}>
                             {t("Deletion Speed & Delay")}
                         </div>
-                        <div style={{ fontSize: "13px", color: "#949ba4", marginTop: "4px" }}>
+                        <div style={{ fontSize: "13px", color: "var(--text-muted, #949ba4)", marginTop: "4px" }}>
                             {t("Configure the time interval between each deleted message. Lower values delete faster.")}
                         </div>
                     </div>
-                    <span style={{ fontSize: "13px", fontWeight: 700, color: delay <= 400 ? "#f0b232" : "#23a55a", background: "rgba(255,255,255,0.06)", padding: "4px 10px", borderRadius: "6px", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: "13px", fontWeight: 700, color: delay <= 400 ? "#f0b232" : "#23a55a", background: "var(--background-modifier-selected, rgba(0,0,0,0.06))", padding: "4px 10px", borderRadius: "6px", whiteSpace: "nowrap" }}>
                         {delay} ms
                     </span>
                 </div>
@@ -1009,9 +1095,9 @@ function SettingsTab() {
                     className="mcv2-speed-slider"
                 />
 
-                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "10px", fontSize: "12px", color: "#949ba4" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "10px", fontSize: "12px", color: "var(--text-muted, #949ba4)" }}>
                     <span>50ms ({t("Fast")})</span>
-                    <span style={{ color: "#dbdee1", fontWeight: 600 }}>{getSpeedLabel(delay)}</span>
+                    <span style={{ color: "var(--header-primary, #dbdee1)", fontWeight: 600 }}>{getSpeedLabel(delay)}</span>
                     <span>2500ms ({t("Safe")})</span>
                 </div>
             </div>
@@ -1023,20 +1109,20 @@ function LogsTab() {
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
             <div className="mcv2-scroller" style={{ flex: 1, overflowY: "auto", paddingRight: "8px", marginBottom: "15px" }}>
-                {logs.length === 0 ? <div style={{ textAlign: "center", color: "#b5bac1", padding: "20px" }}>{t("No logs yet.")}</div> : logs.map(l => (
+                {logs.length === 0 ? <div style={{ textAlign: "center", color: "var(--text-muted, #b5bac1)", padding: "20px" }}>{t("No logs yet.")}</div> : logs.map(l => (
                     <div key={l.id} className="mcv2-log-item">
                         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <strong style={{ color: "#dbdee1" }}>{l.type.toUpperCase()}: {l.targetName}</strong>
-                            <span style={{ fontSize: "12px", color: "#b5bac1" }}>{new Date(l.timestamp).toLocaleTimeString()}</span>
+                            <strong style={{ color: "var(--header-primary, #dbdee1)" }}>{l.type.toUpperCase()}: {l.targetName}</strong>
+                            <span style={{ fontSize: "12px", color: "var(--text-muted, #b5bac1)" }}>{new Date(l.timestamp).toLocaleTimeString()}</span>
                         </div>
-                        <div style={{ fontSize: "13px", color: "#b5bac1" }}>
+                        <div style={{ fontSize: "13px", color: "var(--text-muted, #b5bac1)" }}>
                             <span style={{ color: "#3ba55c" }}>Deleted: {l.deleted}</span> | <span style={{ color: "#ed4245" }}>Failed: {l.failed}</span> | Skipped: {l.skipped}
                         </div>
                     </div>
                 ))}
             </div>
             <div className="mcv2-btn-row">
-                <button className="mcv2-primary-btn" onClick={exportLogs} style={{ background: "#4e5058" }}>
+                <button className="mcv2-primary-btn" onClick={exportLogs} style={{ background: "var(--button-secondary-background, #4e5058)", color: "var(--button-secondary-text, #ffffff)" }}>
                     {t("Export Logs")}
                 </button>
             </div>
@@ -1061,8 +1147,18 @@ function CleanerModal({ rootProps }: { rootProps: any }) {
         { id: "logs", label: t("Logs") }
     ];
 
+    const isLight = useStateFromStores([ThemeStore], () => {
+        if (ThemeStore?.theme === "light") return true;
+        if (typeof document !== "undefined") {
+            return document.documentElement.classList.contains("theme-light")
+                || document.body.classList.contains("theme-light")
+                || (document.getElementById("app-mount")?.classList.contains("theme-light") ?? false);
+        }
+        return false;
+    });
+
     return (
-        <ModalRoot {...rootProps} size="large" className="mcv2-root">
+        <ModalRoot {...rootProps} size="large" className={`mcv2-root ${isLight ? "theme-light" : "theme-dark"}`}>
             <style>{MODAL_STYLES}</style>
 
             <div className="mcv2-header">
@@ -1071,8 +1167,8 @@ function CleanerModal({ rootProps }: { rootProps: any }) {
                         <CleanerIcon width={24} height={24} />
                     </div>
                     <div style={{ flex: 1 }}>
-                        <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#ffffff" }}>Message Cleaner</h2>
-                        <div style={{ fontSize: "12px", color: "#b5bac1", marginTop: "2px" }}>{t("MessageCleaner Description")}</div>
+                        <h2 className="mcv2-title" style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Message Cleaner</h2>
+                        <div className="mcv2-subtitle" style={{ fontSize: "12px", marginTop: "2px" }}>{t("An advanced UI for cleaning messages across DMs, Servers, and Channels.")}</div>
                     </div>
                     <ModalCloseButton onClick={rootProps.onClose} />
                 </div>

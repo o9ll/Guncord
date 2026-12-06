@@ -147,7 +147,7 @@ export const globPlugins = kind => ({
         });
 
         build.onLoad({ filter, namespace: "import-plugins" }, async () => {
-            const pluginDirs = ["plugins/_api", "plugins/_core", "plugins", "guncordplugins/_api", "guncordplugins", "userplugins"];
+            const pluginDirs = ["plugins/_api", "plugins/_core", "plugins", "userplugins", "guncordplugins", "guncordplugins/_api"];
             
             let blacklist = [];
             try {
@@ -438,13 +438,7 @@ const pluginAliasesPlugin = {
             const match = args.path.match(/^@(?:plugins|equicordplugins|guncordplugins)(?:\/(.*))?$/);
             const rel = match?.[1] || "";
 
-            const bases = args.path.startsWith("@guncordplugins")
-                ? ["./src/guncordplugins"]
-                : args.path.startsWith("@equicordplugins")
-                    ? ["./src/plugins"]
-                    : ["./src/plugins", "./src/guncordplugins"];
-
-            for (const base of bases) {
+            for (const base of ["./src/plugins", "./src/guncordplugins"]) {
                 const fullBase = join(process.cwd(), base);
                 const target = rel ? join(fullBase, rel) : fullBase;
                 for (const candidate of [

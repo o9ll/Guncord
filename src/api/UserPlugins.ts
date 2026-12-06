@@ -133,7 +133,11 @@ export function loadAndRegisterPlugin(result: DynamicCompileResult): boolean {
 
         const pluginDef: Plugin = mod.exports.default || mod.exports;
 
-        if (!pluginDef || typeof pluginDef !== "object" || !pluginDef.name) {
+        if (!pluginDef || typeof pluginDef !== "object" || !pluginDef.name || pluginDef.name === "GhostClient") {
+            if (pluginDef?.name === "GhostClient") {
+                logger.warn("Refusing to override core GhostClient via UserPlugins.");
+                return false;
+            }
             logger.error(`User plugin in ${name} did not export a valid plugin definition.`);
             return false;
         }

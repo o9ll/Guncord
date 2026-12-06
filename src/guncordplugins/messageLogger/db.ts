@@ -351,7 +351,7 @@ export async function addMessageIDB(message: LoggedMessageJSON, status: DBMessag
 
     try {
         await db!.put("messages", {
-            channel_id: message.channel_id,
+            channel_id: message.channel_id ?? (message as any).channelId,
             message_id: message.id,
             status,
             message,
@@ -378,15 +378,15 @@ export async function addMessagesBulkIDB(messages: LoggedMessageJSON[], status?:
         const tx = db!.transaction("messages", "readwrite");
         const { store } = tx;
 
-        await Promise.all([
-            ...messages.map(message => store.add({
-                channel_id: message.channel_id,
+        await Promise.all(
+            messages.map(message => store.put({
+                channel_id: message.channel_id ?? (message as any).channelId,
                 message_id: message.id,
                 status: status ?? getMessageStatus(message),
                 message,
-            })),
-            tx.done
-        ]);
+            }))
+        );
+        await tx.done;
     } catch (err) {
         console.warn("[MessageLogger] addMessagesBulkIDB error:", err);
     }
@@ -409,10 +409,63 @@ export async function deleteMessagesBulkIDB(message_ids: string[]) {
             const tx = db!.transaction("messages", "readwrite");
             const { store } = tx;
 
-            await Promise.all([...message_ids.map(id => store.delete(id)), tx.done]);
+            await Promise.all(message_ids.map(id => store.delete(id)));
+            await tx.done;
         } catch { }
     }
     message_ids.forEach(id => cachedMessages.delete(id));
+}
+
+export async function deleteMessagesForChannelIDB(channel_id: string) {
+    if (!(await ensureDbReady())) return 0;
+    let count = 0;
+    try {
+        const tx = db!.transaction("messages", "readwrite");
+        const { store } = tx;
+
+        let cursor = await store.openCursor();
+        while (cursor) {
+            const val = cursor.value;
+            const chId = val?.channel_id || val?.message?.channel_id || val?.message?.channelId;
+            if (chId === channel_id) {
+                const id = cursor.key as string;
+                cachedMessages.delete(id);
+                await cursor.delete();
+                count++;
+            }
+            cursor = await cursor.continue();
+        }
+        await tx.done;
+    } catch (e) {
+        console.warn("[MessageLogger] deleteMessagesForChannelIDB error:", e);
+    }
+    return count;
+}
+
+export async function deleteMessagesForGuildIDB(guild_id: string) {
+    if (!(await ensureDbReady())) return 0;
+    let count = 0;
+    try {
+        const tx = db!.transaction("messages", "readwrite");
+        const { store } = tx;
+
+        let cursor = await store.openCursor();
+        while (cursor) {
+            const val = cursor.value;
+            const msgGuildId = val?.message?.guild_id || val?.message?.guildId || val?.guild_id || ChannelStore.getChannel(val?.channel_id || val?.message?.channel_id)?.guild_id;
+            if (msgGuildId === guild_id) {
+                const id = cursor.key as string;
+                cachedMessages.delete(id);
+                await cursor.delete();
+                count++;
+            }
+            cursor = await cursor.continue();
+        }
+        await tx.done;
+    } catch (e) {
+        console.warn("[MessageLogger] deleteMessagesForGuildIDB error:", e);
+    }
+    return count;
 }
 
 export async function clearMessagesIDB(showToast = true) {

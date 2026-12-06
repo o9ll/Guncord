@@ -45,6 +45,7 @@ export function cleanupMessage(message: any, removeDetails: boolean = true): Log
         ret.author.email = undefined;
     }
 
+    ret.channel_id = ret.channel_id || ret.channelId || message.channel_id || message.channelId;
     ret.ghostPinged = ret.mentioned ?? isGhostPinged(message);
     ret.guildId = ret.guild_id ?? getGuildIdByChannel(ret.channel_id);
     ret.embeds = (ret.embeds ?? []).map(cleanupEmbed);

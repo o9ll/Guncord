@@ -26,6 +26,7 @@ import { Settings } from "@api/Settings";
 import { findStoreLazy } from "@webpack";
 import { ChannelStore, SelectedChannelStore, UserStore } from "@webpack/common";
 
+import { recordDeleted } from "../../messageLogger";
 import { settings } from "../index";
 import { LoggedMessageJSON } from "../types";
 import { getGuildIdByChannel } from "./misc";
@@ -61,6 +62,7 @@ export function reAddDeletedMessages(messages: LoggedMessageJSON[], deletedMessa
             if (Array.isArray(record.attachments)) {
                 record.attachments.forEach((a: any) => { a.deleted = true; });
             }
+            recordDeleted(record.id, (record as any).channel_id, record.attachments);
             allMessages.push({
                 id: record.id,
                 time: (parseInt(record.id) / 4194304) + DISCORD_EPOCH,
@@ -149,6 +151,10 @@ export function shouldIgnore({ channelId, authorId, guildId, flags, bot, ghostPi
     const shouldIgnoreMutedCategories = settings.store.ignoreMutedCategories;
     const shouldIgnoreMutedChannels = settings.store.ignoreMutedChannels;
 
+    const channel = ChannelStore.getChannel(channelId);
+    const isDM = Boolean(channel?.isDM?.() || channel?.isGroupDM?.() || (!channel?.guild_id && !guildId));
+
+    if (bot && !isDM && !isAuthorWhitelisted) return true; // ignore bots unless in DM
     if ((ignoreBots && bot) && !isAuthorWhitelisted) return true; // ignore
 
     if ((ignoreWebhooks && webhookId) && !isAuthorWhitelisted) return true;

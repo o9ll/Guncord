@@ -48,6 +48,11 @@ export const settings = definePluginSettings({
         type: OptionType.BOOLEAN,
         description: "Show a toast notification when activity history is purged",
         default: false
+    },
+    showInContextMenu: {
+        type: OptionType.BOOLEAN,
+        description: "Show in user context menu",
+        default: false
     }
 });
 
@@ -190,6 +195,7 @@ function handleSpotifyPlayerState() {
 }
 
 const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user, userId }: { user?: any; userId?: string; }) => {
+    if (!settings.store.showInContextMenu) return;
     const targetUser = user ?? (userId ? UserStore.getUser(userId) : null);
     const currentUserId = UserStore.getCurrentUser()?.id;
     if (!targetUser || !currentUserId || targetUser.id !== currentUserId) return;

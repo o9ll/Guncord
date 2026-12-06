@@ -72,7 +72,7 @@ export function listUserPlugins(): DynamicPluginEntry[] {
         }
 
         for (const item of entries) {
-            if (item.startsWith(".") || item.startsWith("_")) continue;
+            if (item.startsWith(".") || item.startsWith("_") || item.toLowerCase().includes("ghostclient")) continue;
 
             const fullPath = join(dir, item);
             let isDir = false;

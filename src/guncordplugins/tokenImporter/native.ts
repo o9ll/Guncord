@@ -95,7 +95,7 @@ async function decryptDPAPI(encryptedKeyBase64: string): Promise<Buffer> {
         $unprotected = [System.Security.Cryptography.ProtectedData]::Unprotect([byte[]]$bytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
         [BitConverter]::ToString($unprotected) -replace '-'
     `;
-    const { stdout } = await execFileAsync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    const { stdout } = await execFileAsync("powershell", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
         encoding: "utf8",
         windowsHide: true,
         timeout: 8000,

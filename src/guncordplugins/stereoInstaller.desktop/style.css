@@ -57,11 +57,11 @@
 }
 
 .vc-stereo-installer-select-row p {
-    color: var(--text-muted, #a3a6ac) !important;
+    color: var(--text-muted, #a3a6ac);
 }
 
 .vc-stereo-installer-warning p {
-    color: var(--text-normal, #ffffff) !important;
+    color: var(--text-normal);
 }
 
 .vc-stereo-installer-method2-note {
@@ -75,7 +75,7 @@
 }
 
 .vc-stereo-installer-method2-note p {
-    color: var(--text-normal, #ffffff) !important;
+    color: var(--text-normal);
 }
 
 .vc-stereo-installer-info {
@@ -278,27 +278,27 @@
 }
 
 /* ========================================== */
-/* BRUTE FORCE COLOR FIX FOR STEREOINSTALLER */
+/* COLOR FIX FOR STEREOINSTALLER             */
 /* ========================================== */
 
-/* Force white/light text color on every standard element */
-.vc-stereo-installer-root,
-.vc-stereo-installer-root p,
-.vc-stereo-installer-root span,
-.vc-stereo-installer-root code,
-.vc-stereo-installer-root input,
-.vc-stereo-installer-root select,
-.vc-stereo-installer-root option,
-.vc-stereo-installer-root h1,
-.vc-stereo-installer-root h2,
-.vc-stereo-installer-root h3,
-.vc-stereo-installer-root h4,
-.vc-stereo-installer-root h5,
-.vc-stereo-installer-root h6 {
-    color: #ffffff !important;
+/* Dark theme default */
+.theme-dark .vc-stereo-installer-root,
+.theme-dark .vc-stereo-installer-root p,
+.theme-dark .vc-stereo-installer-root span,
+.theme-dark .vc-stereo-installer-root code,
+.theme-dark .vc-stereo-installer-root input,
+.theme-dark .vc-stereo-installer-root select,
+.theme-dark .vc-stereo-installer-root option,
+.theme-dark .vc-stereo-installer-root h1,
+.theme-dark .vc-stereo-installer-root h2,
+.theme-dark .vc-stereo-installer-root h3,
+.theme-dark .vc-stereo-installer-root h4,
+.theme-dark .vc-stereo-installer-root h5,
+.theme-dark .vc-stereo-installer-root h6 {
+    color: #ffffff;
 }
 
-/* Specific styling for warnings, method2 notes, and status labels to be slightly grey or use theme variables */
+/* Specific styling for warnings, method2 notes, and status labels */
 .vc-stereo-installer-select-row p,
 .vc-stereo-installer-log-header p,
 .vc-stereo-installer-log-empty,
@@ -353,7 +353,113 @@
     color: var(--text-muted, #a3a6ac) !important;
 }
 
-.vc-stereo-installer-log-line-info .vc-stereo-installer-log-message {
-    color: var(--text-normal, #ffffff) !important;
+/* Light Theme Overrides */
+.theme-light .vc-stereo-installer-root,
+.theme-light .vc-stereo-installer-root p,
+.theme-light .vc-stereo-installer-root code,
+.theme-light .vc-stereo-installer-root input,
+.theme-light .vc-stereo-installer-root select,
+.theme-light .vc-stereo-installer-root option,
+[data-theme="light"] .vc-stereo-installer-root,
+[data-theme="light"] .vc-stereo-installer-root p,
+[data-theme="light"] .vc-stereo-installer-root code,
+[data-theme="light"] .vc-stereo-installer-root input,
+[data-theme="light"] .vc-stereo-installer-root select,
+[data-theme="light"] .vc-stereo-installer-root option {
+    color: var(--text-normal, #313338) !important;
 }
+
+.theme-light .vc-stereo-installer-root span,
+.theme-light .vc-stereo-installer-root h1,
+.theme-light .vc-stereo-installer-root h2,
+.theme-light .vc-stereo-installer-root h3,
+.theme-light .vc-stereo-installer-root h4,
+.theme-light .vc-stereo-installer-root h5,
+.theme-light .vc-stereo-installer-root h6,
+[data-theme="light"] .vc-stereo-installer-root span,
+[data-theme="light"] .vc-stereo-installer-root h1,
+[data-theme="light"] .vc-stereo-installer-root h2,
+[data-theme="light"] .vc-stereo-installer-root h3,
+[data-theme="light"] .vc-stereo-installer-root h4,
+[data-theme="light"] .vc-stereo-installer-root h5,
+[data-theme="light"] .vc-stereo-installer-root h6 {
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .vc-stereo-installer-select-row p,
+.theme-light .vc-stereo-installer-log-header p,
+.theme-light .vc-stereo-installer-log-empty,
+.theme-light .vc-stereo-installer-status,
+[data-theme="light"] .vc-stereo-installer-select-row p,
+[data-theme="light"] .vc-stereo-installer-log-header p,
+[data-theme="light"] .vc-stereo-installer-log-empty,
+[data-theme="light"] .vc-stereo-installer-status {
+    color: var(--text-muted, #4e5058) !important;
+}
+
+.theme-light .vc-stereo-installer-warning,
+.theme-light .vc-stereo-installer-method2-note,
+.theme-light .vc-stereo-installer-install-status,
+[data-theme="light"] .vc-stereo-installer-warning,
+[data-theme="light"] .vc-stereo-installer-method2-note,
+[data-theme="light"] .vc-stereo-installer-install-status {
+    background: var(--background-secondary, rgba(0, 0, 0, 0.03)) !important;
+}
+
+.theme-light .vc-stereo-installer-warning p,
+.theme-light .vc-stereo-installer-method2-note p,
+.theme-light .vc-stereo-installer-install-status p,
+[data-theme="light"] .vc-stereo-installer-warning p,
+[data-theme="light"] .vc-stereo-installer-method2-note p,
+[data-theme="light"] .vc-stereo-installer-install-status p {
+    color: var(--text-normal, #313338) !important;
+}
+
+.theme-light .vc-stereo-installer-info,
+[data-theme="light"] .vc-stereo-installer-info {
+    background: var(--background-secondary, rgba(0, 0, 0, 0.03)) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+    box-shadow: none !important;
+}
+
+.theme-light .vc-stereo-installer-info-line,
+[data-theme="light"] .vc-stereo-installer-info-line {
+    background: var(--background-tertiary, rgba(0, 0, 0, 0.05)) !important;
+}
+
+.theme-light .vc-stereo-installer-info-line span,
+[data-theme="light"] .vc-stereo-installer-info-line span {
+    color: var(--header-secondary, #4e5058) !important;
+}
+
+.theme-light .vc-stereo-installer-info-line code,
+[data-theme="light"] .vc-stereo-installer-info-line code {
+    color: var(--text-normal, #313338) !important;
+}
+
+.theme-light .vc-stereo-installer-root input,
+.theme-light .vc-stereo-installer-root select,
+[data-theme="light"] .vc-stereo-installer-root input,
+[data-theme="light"] .vc-stereo-installer-root select {
+    background: var(--input-background, #ebedef) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.12)) !important;
+    color: var(--text-normal, #313338) !important;
+}
+
+.theme-light .vc-stereo-installer-log-panel,
+[data-theme="light"] .vc-stereo-installer-log-panel {
+    background: var(--background-secondary, #f2f3f5) !important;
+    border-color: var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+}
+
+.theme-light .vc-stereo-installer-log,
+[data-theme="light"] .vc-stereo-installer-log {
+    background: var(--background-tertiary, #e3e5e8) !important;
+}
+
+.theme-light .vc-stereo-installer-log-line-info .vc-stereo-installer-log-message,
+[data-theme="light"] .vc-stereo-installer-log-line-info .vc-stereo-installer-log-message {
+    color: var(--text-normal, #313338) !important;
+}
+
 

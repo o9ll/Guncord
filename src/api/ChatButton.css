@@ -1,3 +1,9 @@
+/*
+ * Guncord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 .vc-chatbar-button {
     display: flex;
     align-items: center;
@@ -6,7 +12,6 @@
 /* FIXME: bad name
 _7f7a2c5f23327d73 */
 .vc-chatbar-discord-button {
-    opacity: .7;
     align-items: center;
     align-self: center;
     border-radius: 8px;
@@ -14,10 +19,11 @@ _7f7a2c5f23327d73 */
     display: flex;
     justify-content: center;
     padding: 10px;
+    color: var(--interactive-icon-default, var(--interactive-normal)) !important;
 
     &:hover {
-        background: hsl(0deg 0% 100% / 10%);
-        opacity: 1
+        background: var(--background-modifier-hover, rgba(78, 80, 88, 0.16)) !important;
+        color: var(--interactive-icon-hover, var(--interactive-hover)) !important;
     }
 }
 
@@ -26,6 +32,61 @@ _7f7a2c5f23327d73 */
     display: flex;
     flex-direction: row;
     gap: 8px;
+}
+
+/* ── Real-time Theme-Responsive Colors for ChatBar Buttons ── */
+.vc-chatbar-button,
+.vc-chatbar-discord-button,
+.vc-chat-bar-btns [class*="button"],
+.expression-picker-chat-input-button [class*="button"] {
+    color: var(--interactive-icon-default, var(--interactive-normal)) !important;
+}
+
+.vc-chatbar-button:hover,
+.vc-chatbar-discord-button:hover,
+.vc-chat-bar-btns [class*="button"]:hover,
+.expression-picker-chat-input-button [class*="button"]:hover {
+    color: var(--interactive-icon-hover, var(--interactive-hover)) !important;
+    background: var(--background-modifier-hover, rgba(78, 80, 88, 0.16)) !important;
+}
+
+.vc-chatbar-button:active,
+.vc-chatbar-discord-button:active,
+.vc-chat-bar-btns [class*="button"]:active,
+.expression-picker-chat-input-button [class*="button"]:active {
+    color: var(--interactive-icon-active, var(--interactive-active)) !important;
+}
+
+.vc-chatbar-button svg,
+.vc-chatbar-discord-button svg,
+.vc-chat-bar-btns svg,
+.expression-picker-chat-input-button svg {
+    fill: currentColor !important;
+    color: inherit !important;
+}
+
+/* Light Theme support for ChatBar */
+.theme-light .vc-chatbar-button,
+.theme-light .vc-chatbar-discord-button,
+.theme-light .vc-chat-bar-btns [class*="button"],
+.theme-light .expression-picker-chat-input-button [class*="button"],
+[data-theme="light"] .vc-chatbar-button,
+[data-theme="light"] .vc-chatbar-discord-button,
+[data-theme="light"] .vc-chat-bar-btns [class*="button"],
+[data-theme="light"] .expression-picker-chat-input-button [class*="button"] {
+    color: var(--interactive-icon-default, var(--interactive-normal, #4e5058)) !important;
+}
+
+.theme-light .vc-chatbar-button:hover,
+.theme-light .vc-chatbar-discord-button:hover,
+.theme-light .vc-chat-bar-btns [class*="button"]:hover,
+.theme-light .expression-picker-chat-input-button [class*="button"]:hover,
+[data-theme="light"] .vc-chatbar-button:hover,
+[data-theme="light"] .vc-chatbar-discord-button:hover,
+[data-theme="light"] .vc-chat-bar-btns [class*="button"]:hover,
+[data-theme="light"] .expression-picker-chat-input-button [class*="button"]:hover {
+    color: var(--interactive-icon-hover, var(--interactive-hover, #313338)) !important;
+    background: var(--background-modifier-hover, rgba(78, 80, 88, 0.08)) !important;
 }
 
 /* ── Guncord ChatBar Buttons Hover Animation ── */

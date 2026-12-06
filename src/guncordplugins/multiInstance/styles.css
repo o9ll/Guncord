@@ -317,6 +317,131 @@ button:hover .nc-multi-instance-icon,
     }
 }
 
+/* ── MultiInstance Titlebar Window Controls Fallback ── */
+.nc-mi-window-controls {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    margin-left: auto;
+    -webkit-app-region: no-drag !important;
+    pointer-events: auto !important;
+    user-select: none;
+    z-index: 1000;
+}
 
+.nc-mi-win-btn {
+    width: 28px;
+    height: 100%;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    color: var(--interactive-normal, #b5bac1);
+    cursor: pointer;
+    transition: background-color 0.1s ease, color 0.1s ease;
+    -webkit-app-region: no-drag !important;
+    pointer-events: auto !important;
+}
+
+.nc-mi-win-btn:hover {
+    background-color: var(--background-modifier-hover, rgba(255, 255, 255, 0.08));
+    color: var(--interactive-hover, #dbdee1);
+}
+
+.nc-mi-win-btn:active {
+    background-color: var(--background-modifier-active, rgba(255, 255, 255, 0.12));
+    color: var(--interactive-active, #ffffff);
+}
+
+.nc-mi-win-btn--close:hover {
+    background-color: var(--status-danger, #da373c) !important;
+    color: #ffffff !important;
+}
+
+.nc-mi-win-btn--close:active {
+    background-color: #a1282c !important;
+    color: #ffffff !important;
+}
+
+.nc-mi-win-btn svg {
+    display: block;
+    pointer-events: none;
+}
+
+/* Light theme overrides */
+.theme-light .nc-mi-modal-container,
+[data-theme="light"] .nc-mi-modal-container {
+    background-color: var(--modal-background, #ffffff) !important;
+}
+
+.theme-light .nc-mi-title,
+[data-theme="light"] .nc-mi-title {
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .nc-mi-subtitle,
+[data-theme="light"] .nc-mi-subtitle {
+    color: var(--text-muted, #4e5058) !important;
+}
+
+.theme-light .nc-mi-list,
+[data-theme="light"] .nc-mi-list {
+    background: var(--background-secondary, rgba(0, 0, 0, 0.04)) !important;
+    border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+}
+
+.theme-light .nc-mi-separator,
+[data-theme="light"] .nc-mi-separator {
+    background: var(--border-subtle, rgba(0, 0, 0, 0.08)) !important;
+}
+
+.theme-light .nc-mi-avatar-wrapper,
+[data-theme="light"] .nc-mi-avatar-wrapper {
+    background: var(--background-tertiary, #e3e5e8) !important;
+}
+
+.theme-light .nc-mi-account-card:hover,
+[data-theme="light"] .nc-mi-account-card:hover {
+    background: var(--background-modifier-hover, rgba(0, 0, 0, 0.04)) !important;
+}
+
+.theme-light .nc-mi-username,
+[data-theme="light"] .nc-mi-username {
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .nc-mi-close-btn,
+[data-theme="light"] .nc-mi-close-btn,
+.theme-light .nc-mi-options-btn,
+[data-theme="light"] .nc-mi-options-btn {
+    color: var(--interactive-normal, #4e5058) !important;
+}
+
+.theme-light .nc-mi-close-btn:hover,
+[data-theme="light"] .nc-mi-close-btn:hover,
+.theme-light .nc-mi-options-btn:hover,
+[data-theme="light"] .nc-mi-options-btn:hover {
+    background: var(--background-modifier-hover, rgba(0, 0, 0, 0.08)) !important;
+    color: var(--interactive-hover, #060607) !important;
+}
+
+.theme-light .nc-mi-switch-btn,
+[data-theme="light"] .nc-mi-switch-btn,
+.theme-light .nc-mi-add-btn,
+[data-theme="light"] .nc-mi-add-btn {
+    background: var(--button-secondary-background, #e3e5e8) !important;
+    color: var(--button-secondary-text, #313338) !important;
+}
+
+.theme-light .nc-mi-switch-btn:hover,
+[data-theme="light"] .nc-mi-switch-btn:hover,
+.theme-light .nc-mi-add-btn:hover,
+[data-theme="light"] .nc-mi-add-btn:hover {
+    background: var(--button-secondary-background-hover, #d7d9dc) !important;
+}
 
 

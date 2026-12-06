@@ -215,6 +215,64 @@ function UserAreaButtons({ props }: { props: UserAreaRenderProps; }) {
                     flex-shrink: 0 !important;
                 }
 
+                /* ── Real-time Theme-Responsive Colors for UserArea Buttons ── */
+                .vc-user-area-btns button,
+                .vc-user-area-btns [role="button"],
+                .vc-user-area-btns > div,
+                .vc-user-area-toggle-btn button,
+                .vc-user-area-toggle-btn [role="button"] {
+                    color: var(--interactive-icon-default, var(--interactive-normal)) !important;
+                }
+
+                .vc-user-area-btns button:hover,
+                .vc-user-area-btns [role="button"]:hover,
+                .vc-user-area-btns > div:hover,
+                .vc-user-area-toggle-btn button:hover,
+                .vc-user-area-toggle-btn [role="button"]:hover {
+                    color: var(--interactive-icon-hover, var(--interactive-hover)) !important;
+                }
+
+                .vc-user-area-btns button:active,
+                .vc-user-area-btns [role="button"]:active,
+                .vc-user-area-btns > div:active,
+                .vc-user-area-toggle-btn button:active,
+                .vc-user-area-toggle-btn [role="button"]:active {
+                    color: var(--interactive-icon-active, var(--interactive-active)) !important;
+                }
+
+                .vc-user-area-btns svg,
+                .vc-user-area-toggle-btn svg {
+                    fill: currentColor !important;
+                    color: inherit !important;
+                }
+
+                /* Light Theme adaptation for UserArea */
+                .theme-light .vc-user-area-btns button,
+                .theme-light .vc-user-area-btns [role="button"],
+                .theme-light .vc-user-area-btns > div,
+                .theme-light .vc-user-area-toggle-btn button,
+                .theme-light .vc-user-area-toggle-btn [role="button"],
+                [data-theme="light"] .vc-user-area-btns button,
+                [data-theme="light"] .vc-user-area-btns [role="button"],
+                [data-theme="light"] .vc-user-area-btns > div,
+                [data-theme="light"] .vc-user-area-toggle-btn button,
+                [data-theme="light"] .vc-user-area-toggle-btn [role="button"] {
+                    color: var(--interactive-icon-default, var(--interactive-normal, #4e5058)) !important;
+                }
+
+                .theme-light .vc-user-area-btns button:hover,
+                .theme-light .vc-user-area-btns [role="button"]:hover,
+                .theme-light .vc-user-area-btns > div:hover,
+                .theme-light .vc-user-area-toggle-btn button:hover,
+                .theme-light .vc-user-area-toggle-btn [role="button"]:hover,
+                [data-theme="light"] .vc-user-area-btns button:hover,
+                [data-theme="light"] .vc-user-area-btns [role="button"]:hover,
+                [data-theme="light"] .vc-user-area-btns > div:hover,
+                [data-theme="light"] .vc-user-area-toggle-btn button:hover,
+                [data-theme="light"] .vc-user-area-toggle-btn [role="button"]:hover {
+                    color: var(--interactive-icon-hover, var(--interactive-hover, #313338)) !important;
+                }
+
                 /* ── Guncord UserArea Bottom-Left Buttons Hover Spring Animation ── */
                 .vc-user-area-btns button svg,
                 .vc-user-area-btns [role="button"] svg,

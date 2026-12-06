@@ -16,6 +16,7 @@ import definePlugin from "@utils/types";
 import { findByPropsLazy } from "@webpack";
 import { FluxDispatcher, MessageStore, SelectedChannelStore, UserStore } from "@webpack/common";
 
+import { isDeleted, recordDeleted } from "../messageLogger";
 import { OpenLogsButton } from "./components/LogsButton";
 import { openLogModal } from "./components/LogsModal";
 import * as idb from "./db";
@@ -380,6 +381,7 @@ export default definePlugin({
                 messages.extra.forEach(m => {
                     m.deleted = true;
                     if (Array.isArray(m.attachments)) { m.attachments.forEach(a => { a.deleted = true; }); }
+                    recordDeleted(m.id, m.channel_id, m.attachments);
                 });
                 const isAtBottom = !payload?.hasMoreAfter && !payload?.isBefore;
                 const oldestMsg = messages.length > 0 ? messages[messages.length - 1] : null;
@@ -425,10 +427,12 @@ export default definePlugin({
 
     isDeletedMessage: (id: string) => cacheSentMessages.get(id)?.deleted ?? false,
 
-    getDeleted(m1, m2) {
-        const deleted = m2?.deleted;
-        if (deleted == null && m1?.deleted != null) return m1.deleted;
-        return deleted;
+    getDeleted(m1: any, m2: any) {
+        if (m2?.deleted != null) return m2.deleted;
+        if (m1?.deleted != null) return m1.deleted;
+        const id = m1?.id ?? m2?.id;
+        if (id && isDeleted(id)) return true;
+        return false;
     },
 
     getEdited(m1, m2) {

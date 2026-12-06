@@ -1,15 +1,6 @@
 /*
- * Guncord — Installer via EquilotlCli
- * Downloads EquilotlCli.exe from Equicord releases and runs it
- * with env vars pointing to Guncord files.
- *
- * The exe shows a GUI to pick the target Discord.
- *
- * Usage:
- *   pnpm inject    → installs Guncord into the chosen Discord
- *   pnpm uninject  → uninstalls Guncord from the chosen Discord
- *   pnpm repair    → repairs the installation
- *
+ * Guncord, a Discord client mod
+ * Copyright (c) 2026 o9
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 

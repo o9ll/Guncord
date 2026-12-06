@@ -14,7 +14,7 @@ import { FormSwitch } from "@components/FormSwitch";
 import { ModalCloseButton } from "@utils/modal";
 import definePlugin, { PluginNative } from "@utils/types";
 import { findByPropsLazy, findStoreLazy } from "@webpack";
-import { React, ReactDOM, Toasts, useState, useEffect, useRef, useCallback, SettingsRouter, Slider, Select, Text, Tooltip, RestAPI } from "@webpack/common";
+import { React, ReactDOM, Toasts, useState, useEffect, useRef, useCallback, SettingsRouter, Slider, Select, Text, Tooltip, RestAPI, ThemeStore, useStateFromStores } from "@webpack/common";
 import { t } from "../autoTranslateGuncord";
 
 // UserAreaButton 100% sûr - aucun proxy lazy Webpack pour éviter les erreurs de type Reflect
@@ -1470,7 +1470,7 @@ function GhostPopover({ onClose, anchorRect }: { onClose: () => void; anchorRect
                     }}>
                         <GhostIcon width={12} height={12} />
                     </div>
-                    <span style={{ color: "var(--text-normal, #fff)", fontWeight: 500 }}>
+                    <span style={{ color: "var(--text-normal)", fontWeight: 500 }}>
                         {t("All accounts")} ({validAccounts.length})
                     </span>
                 </div>
@@ -1494,7 +1494,7 @@ function GhostPopover({ onClose, anchorRect }: { onClose: () => void; anchorRect
                     style={{ width: 20, height: 20, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
                     alt=""
                 />
-                <span style={{ color: "var(--text-normal, #fff)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span style={{ color: "var(--text-normal)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {name}
                 </span>
             </div>
@@ -1521,11 +1521,11 @@ function GhostPopover({ onClose, anchorRect }: { onClose: () => void; anchorRect
                     }}>
                         <GhostIcon width={14} height={14} />
                     </div>
-                    <span style={{ flex: 1, fontWeight: 600, color: "var(--text-normal, #fff)" }}>
+                    <span style={{ flex: 1, fontWeight: 600, color: "var(--header-primary)" }}>
                         {opt.label ?? t("All accounts")}
                     </span>
                     {validAccounts.length > 0 && (
-                        <span style={{ fontSize: 12, color: "var(--text-muted, #949ba4)", paddingRight: 4 }}>
+                        <span style={{ fontSize: 12, color: "var(--text-muted)", paddingRight: 4 }}>
                             ({validAccounts.length})
                         </span>
                     )}
@@ -1550,7 +1550,7 @@ function GhostPopover({ onClose, anchorRect }: { onClose: () => void; anchorRect
                     style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
                     alt=""
                 />
-                <span style={{ flex: 1, color: "var(--text-normal, #fff)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span style={{ flex: 1, color: "var(--text-normal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {name}
                 </span>
             </div>
@@ -1622,8 +1622,18 @@ function GhostPopover({ onClose, anchorRect }: { onClose: () => void; anchorRect
         if (!isNaN(num)) updateAmp({ opusBitrate: num });
     };
 
+    const isLight = useStateFromStores([ThemeStore], () => {
+        if (ThemeStore?.theme === "light") return true;
+        if (typeof document !== "undefined") {
+            return document.documentElement.classList.contains("theme-light")
+                || document.body.classList.contains("theme-light")
+                || (document.getElementById("app-mount")?.classList.contains("theme-light") ?? false);
+        }
+        return false;
+    });
+
     return (
-        <div ref={popoverRef} className="gc-popover-wrapper" style={style} onWheel={handleWrapperWheel}>
+        <div ref={popoverRef} className={`gc-popover-wrapper ${isLight ? "theme-light" : "theme-dark"}`} style={style} onWheel={handleWrapperWheel}>
             <div className="gc-popover">
             <div className="gc-popover-header">
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
@@ -3014,7 +3024,7 @@ const GhostUserAreaButton = ({ iconForeground, hideTooltips, nameplate }: any) =
             />
             {showPopover && (ReactDOM as any).createPortal(
                 <GhostPopover onClose={() => setShowPopover(false)} anchorRect={anchorRect} />,
-                document.body
+                document.getElementById("app-mount") ?? document.body
             )}
         </div>
     );
@@ -3026,8 +3036,6 @@ export default definePlugin({
     description: "Discord ghost accounts — left-click to enable/disable, right-click to configure. Mute/deafen/stream/cam controls per token.",
     authors: [{ name: ".zp", id: 1020801845490356245n }],
     enabledByDefault: false,
-    userPlugin: true as any,
-    isUserPlugin: true as any,
     userAreaButton: { icon: GhostIcon, render: GhostUserAreaButton, priority: 1 },
 
     async start() {

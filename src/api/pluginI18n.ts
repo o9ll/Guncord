@@ -758,6 +758,7 @@ const pluginTranslations: Record<string, LangMap> = {
     "CopyUserURLs": { fr: "Copier les URL d'utilisateur", es: "Copiar URL de usuario", ru: "КопироватьUserURL", zh: "复制用户 URL" },
     "Correction language": { fr: "Langage de correction", es: "Idioma de corrección", ru: "Исправление языка", zh: "修正语言" },
     "Correction level": { fr: "Niveau de correction", es: "Nivel de corrección", ru: "Уровень коррекции", zh: "修正等级" },
+    "Blacklisted words that will never be corrected (comma separated)": { fr: "Mots blacklistés qui ne seront jamais corrigés (séparés par des virgules)", ar: "كلمات محظورة لن يتم تصحيحها أبدًا (مفصولة بفواصل)", es: "Palabras en lista negra que nunca se corregirán (separadas por comas)", ru: "Слова из черного списка, которые никогда не будут исправлены (через запятую)", zh: "永远不会被纠正的黑名单词语（用逗号分隔）" },
     "Could not access microphone": { fr: "Impossible d'accéder au microphone", es: "No se pudo acceder al micrófono", ru: "Не удалось получить доступ к микрофону", zh: "无法访问麦克风" },
     "Could not load profile configuration.": { fr: "Impossible de charger la configuration du profil.", es: "No se pudo cargar la configuración del perfil.", ru: "Не удалось загрузить конфигурацию профиля.", zh: "无法加载配置文件配置。" },
     "Could not open DM with this user.": { fr: "Impossible d'ouvrir DM avec cet utilisateur.", es: "No se pudo abrir DM con este usuario.", ru: "Не удалось открыть DM с этим пользователем.", zh: "无法使用该用户打开 DM。" },

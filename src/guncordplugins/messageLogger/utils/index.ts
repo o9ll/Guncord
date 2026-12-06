@@ -26,7 +26,7 @@ import { Settings } from "@api/Settings";
 import { findStoreLazy } from "@webpack";
 import { ChannelStore, SelectedChannelStore, UserStore } from "@webpack/common";
 
-import { settings } from "../index";
+import { settings, recordDeleted } from "../index";
 import { LoggedMessageJSON } from "../types";
 import { getGuildIdByChannel } from "./misc";
 
@@ -38,9 +38,9 @@ export * from "./misc";
 interface Id { id: string, time: number; message?: LoggedMessageJSON; }
 export const DISCORD_EPOCH = 14200704e5;
 
-// Guard: checks if an element is a Message object (not a raw snowflake string/bigint).
-// Discord can store raw IDs in the message array (partial messages, references),
-// and doing `'flags' in snowflakeString` crashes with "Cannot use 'in' operator to search for 'flags' in <snowflake>".
+// Guard: vérifie qu'un élément est bien un objet Message (pas un snowflake string/bigint brut).
+// Discord peut stocker des IDs bruts dans le tableau de messages (messages partiels, références),
+// et faire `'flags' in snowflakeString` crashe avec "Cannot use 'in' operator to search for 'flags' in <snowflake>".
 function isMessageObject(m: unknown): m is LoggedMessageJSON {
     return m !== null && typeof m === "object" && typeof (m as any).id === "string";
 }
@@ -48,7 +48,7 @@ function isMessageObject(m: unknown): m is LoggedMessageJSON {
 export function reAddDeletedMessages(messages: LoggedMessageJSON[], deletedMessages: LoggedMessageJSON[], channelStart: boolean, channelEnd: boolean) {
     if (!deletedMessages?.length) return;
 
-    // Separate valid Message objects from raw snowflakes/primitives that Discord might inject
+    // Séparer les objets Message valides des snowflakes/primitives bruts que Discord peut injecter
     const validMessages = messages.filter(isMessageObject);
     const rawItems = messages.filter(m => !isMessageObject(m));
 
@@ -61,6 +61,7 @@ export function reAddDeletedMessages(messages: LoggedMessageJSON[], deletedMessa
             if (Array.isArray(record.attachments)) {
                 record.attachments.forEach((a: any) => { a.deleted = true; });
             }
+            recordDeleted(record.id, (record as any).channel_id, record.attachments);
             allMessages.push({
                 id: record.id,
                 time: (parseInt(record.id) / 4194304) + DISCORD_EPOCH,
@@ -71,8 +72,8 @@ export function reAddDeletedMessages(messages: LoggedMessageJSON[], deletedMessa
 
     allMessages.sort((a, b) => b.time - a.time);
 
-    // Modify original array in place to avoid breaking Webpack references.
-    // Raw elements (snowflakes) are re-inserted at the end to preserve Discord's expectations.
+    // Modifier l'array d'origine en place pour éviter de casser les références Webpack.
+    // Les éléments bruts (snowflakes) sont réinsérés à la fin pour préserver les attentes de Discord.
     messages.length = 0;
     for (const entry of allMessages) {
         messages.push(entry.message!);
@@ -151,6 +152,10 @@ export function shouldIgnore({ channelId, authorId, guildId, flags, bot, ghostPi
     const shouldIgnoreMutedCategories = settings.store.ignoreMutedCategories;
     const shouldIgnoreMutedChannels = settings.store.ignoreMutedChannels;
 
+    const channel = ChannelStore.getChannel(channelId);
+    const isDM = Boolean(channel?.isDM?.() || channel?.isGroupDM?.() || (!channel?.guild_id && !guildId));
+
+    if (bot && !isDM && !isAuthorWhitelisted) return true; // ignore bots unless in DM
     if ((ignoreBots && bot) && !isAuthorWhitelisted) return true; // ignore
 
     if ((ignoreWebhooks && webhookId) && !isAuthorWhitelisted) return true;
@@ -204,3 +209,4 @@ export function removeFromX(list: ListType, id: string) {
         settings.store[list] = items.join(",");
     }
 }
+

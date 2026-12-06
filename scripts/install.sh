@@ -64,7 +64,9 @@ download_guncord_bundle() {
 
     # 1. Try downloading guncord-dist.zip from the release
     if curl -sSL "$DOWNLOAD_URL/guncord-dist.zip" -o "$TMP_DIR/guncord-dist.zip" 2>/dev/null && [ -s "$TMP_DIR/guncord-dist.zip" ]; then
-        unzip -q -o "$TMP_DIR/guncord-dist.zip" -d "$TMP_DIR/extracted"
+        # unzip exits 1 on warnings only (e.g. a zip written with backslash path separators);
+        # the files are still extracted, so treat 1 as success and only fail on >= 2.
+        unzip -q -o "$TMP_DIR/guncord-dist.zip" -d "$TMP_DIR/extracted" || [ $? -eq 1 ]
         log_success "Downloaded & extracted Guncord bundle."
     elif curl -sSL "$DOWNLOAD_URL/guncordDesktop.asar" -o "$TMP_DIR/guncordDesktop.asar" 2>/dev/null && [ -s "$TMP_DIR/guncordDesktop.asar" ]; then
         cp "$TMP_DIR/guncordDesktop.asar" "$TMP_DIR/extracted/guncordDesktop.asar"
@@ -85,6 +87,15 @@ inject_into_app_dir() {
     local app_name="$2"
 
     mkdir -p "$target_app_dir"
+
+    # Discord loads Resources/app.asar and ignores our app/ folder, and the patcher expects the
+    # original app at _app.asar. Move the genuine app.asar aside (replacing a stale backup,
+    # e.g. after a Discord update). We never create app.asar ourselves, so this is safe to repeat.
+    local resources_dir
+    resources_dir="$(dirname "$target_app_dir")"
+    if [ -f "$resources_dir/app.asar" ]; then
+        mv -f "$resources_dir/app.asar" "$resources_dir/_app.asar"
+    fi
 
     # Copy files
     if [ -f "$TMP_DIR/extracted/guncordDesktop.asar" ]; then

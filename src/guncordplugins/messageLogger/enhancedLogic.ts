@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { FluxDispatcher, MessageStore, SelectedChannelStore, UserStore } from "@webpack/common";
+import { ChannelStore, FluxDispatcher, MessageStore, SelectedChannelStore, UserStore } from "@webpack/common";
 
-import { Flogger, settings, recordDeleted, recordDeletedBulk } from ".";
+import { Flogger, settings, recordDeleted, recordDeletedBulk, flushPersistedDeletedData } from ".";
 import * as idb from "./db";
 import { addMessage } from "./LoggedMessageManager";
 import { LoggedMessage, LoggedMessageJSON } from "./types";
@@ -23,6 +23,27 @@ let oldGetMessage: typeof MessageStore.getMessage;
 export async function clearLogs(showToast = true) {
     await idb.clearMessagesIDB(showToast);
     cacheSentMessages.clear();
+    combinedMessageCache.clear();
+}
+
+export function clearCacheSentMessagesForChannel(channelId: string) {
+    for (const [key] of cacheSentMessages.entries()) {
+        if (key.startsWith(`${channelId},`)) {
+            cacheSentMessages.delete(key);
+        }
+    }
+    combinedMessageCache.clear();
+}
+
+export function clearCacheSentMessagesForGuild(guildId: string) {
+    for (const [key] of cacheSentMessages.entries()) {
+        const [chId] = key.split(",");
+        const ch = ChannelStore.getChannel(chId);
+        if (ch?.guild_id === guildId) {
+            cacheSentMessages.delete(key);
+        }
+    }
+    combinedMessageCache.clear();
 }
 
 async function messageDeleteHandler(payload: any) {
@@ -44,6 +65,14 @@ async function messageDeleteHandler(payload: any) {
             message = { ...cachedMessage, deleted: true } as LoggedMessageJSON;
         }
 
+        const targetChannelId = payload.channelId ?? (message as any)?.channel_id ?? (message as any)?.channelId;
+        const channel = ChannelStore.getChannel(targetChannelId);
+        const isDM = Boolean(
+            channel?.isDM?.() ||
+            channel?.isGroupDM?.() ||
+            (!channel?.guild_id && !payload.guildId && !(message as any)?.guildId && !(message as any)?.guild_id)
+        );
+
         const isBot = Boolean(
             (message as any)?.bot ||
             message?.author?.bot ||
@@ -56,7 +85,7 @@ async function messageDeleteHandler(payload: any) {
         const ignoreBots = settings.store.ignoreBots ?? true;
         const ignoreWebhooks = settings.store.ignoreWebhooks ?? true;
 
-        if ((ignoreBots && isBot) || (ignoreWebhooks && ((message as any)?.webhookId || (message as any)?.webhook_id))) {
+        if ((isBot && !isDM) || (ignoreBots && isBot) || (ignoreWebhooks && ((message as any)?.webhookId || (message as any)?.webhook_id))) {
             return FluxDispatcher.dispatch({
                 type: "MESSAGE_DELETE",
                 channelId: payload.channelId,
@@ -114,6 +143,9 @@ async function messageDeleteBulkHandler({ channelId, guildId, ids }: { channelId
             }
         }
         if (message) {
+            const ch = ChannelStore.getChannel(channelId);
+            const isDM = Boolean(ch?.isDM?.() || ch?.isGroupDM?.() || (!ch?.guild_id && !guildId));
+
             const isBot = Boolean(
                 message?.bot ||
                 message?.author?.bot ||
@@ -122,7 +154,7 @@ async function messageDeleteBulkHandler({ channelId, guildId, ids }: { channelId
                 (message as any)?.webhook_id ||
                 message?.author?.discriminator === "0000"
             );
-            if ((ignoreBots && isBot) || (ignoreWebhooks && ((message as any)?.webhookId || (message as any)?.webhook_id))) {
+            if ((isBot && !isDM) || (ignoreBots && isBot) || (ignoreWebhooks && ((message as any)?.webhookId || (message as any)?.webhook_id))) {
                 continue;
             }
             bulkRecordItems.push({ id, channelId, attachments: message.attachments });
@@ -142,6 +174,14 @@ async function messageUpdateHandler(payload: any) {
     const cachedMessage = cacheSentMessages.get(`${payload.message?.channel_id},${payload.message?.id}`);
     const authorId = payload.message?.author?.id;
 
+    const targetChannelId = payload.message?.channel_id ?? payload.message?.channelId;
+    const channel = ChannelStore.getChannel(targetChannelId);
+    const isDM = Boolean(
+        channel?.isDM?.() ||
+        channel?.isGroupDM?.() ||
+        (!channel?.guild_id && !payload.message?.guild_id && !payload.message?.guildId)
+    );
+
     const isBot = Boolean(
         (payload.message?.author as any)?.bot ||
         payload.message?.bot ||
@@ -154,7 +194,7 @@ async function messageUpdateHandler(payload: any) {
     const ignoreBots = settings.store.ignoreBots ?? true;
     const ignoreWebhooks = settings.store.ignoreWebhooks ?? true;
 
-    if ((ignoreBots && isBot) || (ignoreWebhooks && (payload.message?.webhookId || payload.message?.webhook_id))) {
+    if ((isBot && !isDM) || (ignoreBots && isBot) || (ignoreWebhooks && (payload.message?.webhookId || payload.message?.webhook_id))) {
         return;
     }
 
@@ -199,6 +239,14 @@ function messageCreateHandler(payload: any) {
     const msg = payload?.message;
     if (!msg) return;
 
+    const targetChannelId = msg.channel_id ?? msg.channelId;
+    const channel = ChannelStore.getChannel(targetChannelId);
+    const isDM = Boolean(
+        channel?.isDM?.() ||
+        channel?.isGroupDM?.() ||
+        (!channel?.guild_id && !msg.guild_id && !msg.guildId)
+    );
+
     const isBot = Boolean(
         msg.author?.bot ||
         msg.bot ||
@@ -211,7 +259,7 @@ function messageCreateHandler(payload: any) {
     const ignoreBots = settings.store.ignoreBots ?? true;
     const ignoreWebhooks = settings.store.ignoreWebhooks ?? true;
 
-    if ((ignoreBots && isBot) || (ignoreWebhooks && (msg.webhook_id || msg.webhookId))) {
+    if ((isBot && !isDM) || (ignoreBots && isBot) || (ignoreWebhooks && (msg.webhook_id || msg.webhookId))) {
         return;
     }
 
@@ -289,6 +337,7 @@ async function loadMessagesSuccessHandler(payload: any) {
         // Insert deleted messages into the array, maintaining snowflake ID order (DESC)
         for (const deleted of toInject) {
             const delId = (deleted as any).id;
+            recordDeleted(delId, channelId, (deleted as any).attachments);
             let insertAt = -1;
             try {
                 const delBig = BigInt(delId);
@@ -297,6 +346,7 @@ async function loadMessagesSuccessHandler(payload: any) {
             if (insertAt === -1) insertAt = messages.length;
             messages.splice(insertAt, 0, deleted);
         }
+        flushPersistedDeletedData();
     } catch (e) {
         Flogger.error("loadMessagesSuccessHandler failed", e);
     }

@@ -1,20 +1,8 @@
 /*
- * Guncord, a modification for Discord's desktop app
- * Copyright (c) 2026 o9
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
+ * Guncord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 
 import { debounce } from "@shared/debounce";
 import { IpcEvents } from "@shared/IpcEvents";
@@ -37,11 +25,16 @@ if (location.protocol !== "data:") {
             if (uId) {
                 const fs = require("original-fs");
                 const path = require("path");
-                const instanceDir = process.env.GUNCORD_INSTANCE_DIR || path.join(process.resourcesPath, "..", "..", `Guncord-Instance-${uId}`);
+                const appData = process.env.APPDATA || (process.env.USERPROFILE ? path.join(process.env.USERPROFILE, "AppData", "Roaming") : "");
+                const instanceDir = process.env.GUNCORD_INSTANCE_DIR || (appData ? path.join(appData, `Guncord-Instance-${uId}`) : path.join(process.resourcesPath, "..", "..", `Guncord-Instance-${uId}`));
                 const possiblePaths = [
+                    process.env.GUNCORD_INSTANCE_DIR && path.join(process.env.GUNCORD_INSTANCE_DIR, "guncord-instance.json"),
+                    process.env.GUNCORD_INSTANCE_DIR && path.join(process.env.GUNCORD_INSTANCE_DIR, "discord", "guncord-instance.json"),
                     path.join(instanceDir, "guncord-instance.json"),
-                    path.join(instanceDir, "discord", "guncord-instance.json")
-                ];
+                    path.join(instanceDir, "discord", "guncord-instance.json"),
+                    appData && path.join(appData, `Guncord-Instance-${uId}`, "guncord-instance.json"),
+                    appData && path.join(appData, `Guncord-Instance-${uId}`, "discord", "guncord-instance.json")
+                ].filter(Boolean);
                 let cfg: any = null;
                 for (const p of possiblePaths) {
                     if (fs.existsSync(p)) {
@@ -70,14 +63,19 @@ if (location.protocol !== "data:") {
         } catch (e) {
             console.error("[GuncordMI] preload token injection error:", e);
         }
+    }
 
-        webFrame.executeJavaScript(sendSync<string>(IpcEvents.PRELOAD_GET_RENDERER_JS));
-        if (process.env.DISCORD_PRELOAD) {
-            try {
-                require(process.env.DISCORD_PRELOAD);
-            } catch (e) {
-                console.error("[Guncord] Error loading original Discord preload:", e);
-            }
+    webFrame.executeJavaScript("(function(){\n" + sendSync<string>(IpcEvents.PRELOAD_GET_RENDERER_JS) + "\n})()\n;void 0;").catch(err => {
+        if (!String(err?.message || err).includes("could not be cloned")) {
+            console.error("[Guncord] Error executing renderer.js:", err);
+        }
+    });
+
+    if (process.env.DISCORD_PRELOAD) {
+        try {
+            require(process.env.DISCORD_PRELOAD);
+        } catch (e) {
+            console.error("[Guncord] Error loading original Discord preload:", e);
         }
     }
 } // Monaco popout

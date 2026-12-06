@@ -436,6 +436,8 @@ export default function PluginSettings({ premiumOnly = false }: PluginSettingsPr
                 if (!newPluginsSet?.has(plugin.name)) return false;
                 break;
             case SearchStatus.USER_PLUGINS:
+                if (plugin.name.toLowerCase().includes("ghostclient")) return false;
+                if (pluginMeta?.folderName?.startsWith("src/guncordplugins/")) return false;
                 if (!pluginMeta?.userPlugin && !(plugin as any)?.isUserPlugin) return false;
                 break;
             case SearchStatus.API_PLUGINS:
@@ -510,7 +512,7 @@ export default function PluginSettings({ premiumOnly = false }: PluginSettingsPr
                 guncordData.push(p);
             } else {
                 const folderName = PluginMeta[p.name]?.folderName ?? "";
-                if (folderName.startsWith("src/guncordplugins/")) {
+                if (p.name === "GhostClient" || folderName.startsWith("src/guncordplugins/")) {
                     guncordData.push(p);
                 } else {
                     othersData.push(p);
@@ -736,10 +738,16 @@ export default function PluginSettings({ premiumOnly = false }: PluginSettingsPr
         const totalPlugins = Object.keys(Plugins).filter(p => !isApiPlugin(p));
         const enabledPlugins = Object.keys(Plugins).filter(p => isPluginEnabled(p) && !isApiPlugin(p));
 
-        const totalStockPlugins = totalPlugins.filter(p => !PluginMeta[p]?.userPlugin && !(Plugins[p] as any)?.isUserPlugin && !Plugins[p]?.hidden).length;
-        const totalUserPlugins = totalPlugins.filter(p => PluginMeta[p]?.userPlugin || (Plugins[p] as any)?.isUserPlugin).length;
-        const enabledStockPlugins = enabledPlugins.filter(p => !PluginMeta[p]?.userPlugin && !(Plugins[p] as any)?.isUserPlugin).length;
-        const enabledUserPlugins = enabledPlugins.filter(p => PluginMeta[p]?.userPlugin || (Plugins[p] as any)?.isUserPlugin).length;
+        const isUserPlugin = (p: string) => {
+            if (p.toLowerCase().includes("ghostclient")) return false;
+            if (PluginMeta[p]?.folderName?.startsWith("src/guncordplugins/")) return false;
+            return Boolean(PluginMeta[p]?.userPlugin || (Plugins[p] as any)?.isUserPlugin);
+        };
+
+        const totalStockPlugins = totalPlugins.filter(p => !Plugins[p]?.hidden && !isUserPlugin(p)).length;
+        const totalUserPlugins = totalPlugins.filter(isUserPlugin).length;
+        const enabledStockPlugins = enabledPlugins.filter(p => !isUserPlugin(p)).length;
+        const enabledUserPlugins = enabledPlugins.filter(isUserPlugin).length;
         return { totalStockPlugins, totalUserPlugins, enabledStockPlugins, enabledUserPlugins, enabledPlugins };
     }, [settings.plugins]);
 
@@ -799,8 +807,8 @@ export default function PluginSettings({ premiumOnly = false }: PluginSettingsPr
     // (GUNCORD / OTHERS / all) is currently selected, instead of always being global.
     const categoryStats = useMemo(() => {
         const isApiPlugin = (plugin: string) => plugin.endsWith("API") || Plugins[plugin]?.required;
-        const isGuncordPlugin = (p: string) => PluginMeta[p]?.folderName?.startsWith("src/guncordplugins/") && !PluginMeta[p]?.userPlugin && !(Plugins[p] as any)?.isUserPlugin;
-        const isUserPlugin = (p: string) => PluginMeta[p]?.userPlugin === true || (Plugins[p] as any)?.isUserPlugin;
+        const isGuncordPlugin = (p: string) => p.toLowerCase().includes("ghostclient") || (PluginMeta[p]?.folderName?.startsWith("src/guncordplugins/") && !PluginMeta[p]?.userPlugin && !(Plugins[p] as any)?.isUserPlugin);
+        const isUserPlugin = (p: string) => !p.toLowerCase().includes("ghostclient") && !PluginMeta[p]?.folderName?.startsWith("src/guncordplugins/") && (PluginMeta[p]?.userPlugin === true || (Plugins[p] as any)?.isUserPlugin);
 
         let plugins = Object.keys(Plugins).filter(p => !isApiPlugin(p) && !Plugins[p]?.hidden);
 

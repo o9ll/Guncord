@@ -9,6 +9,7 @@ import { useSettings } from "@api/Settings";
 import { beginDiscordOAuth, checkOAuthToken, clearToken, getStoredToken, storeToken } from "@api/OAuth2";
 import { authorizeCloud, deauthorizeCloud } from "@api/SettingsSync/cloudSetup";
 import { deleteCloudSettings, eraseAllCloudData, getCloudSettings, putCloudSettings } from "@api/SettingsSync/cloudSync";
+import { downloadSettingsBackup, uploadSettingsBackup } from "@api/SettingsSync/offline";
 
 import { Button } from "@components/Button";
 import { CheckedTextInput } from "@components/CheckedTextInput";
@@ -471,6 +472,53 @@ function SyncTab() {
                     {t("Saving...")}
                 </Paragraph>
             )}
+
+            <Divider className={Margins.bottom16} />
+
+            <Heading className={Margins.top16}>{t("Local Backup & Restore")}</Heading>
+            <Paragraph className={Margins.bottom16}>
+                {t("Import and export your Guncord settings as a JSON file to transfer between devices or backup locally.")}
+            </Paragraph>
+
+            <Heading className={Margins.bottom8} style={{ fontSize: 14 }}>{t("Import Settings")}</Heading>
+            <Paragraph className={Margins.bottom16}>
+                {t("Select a previously exported settings file to restore your configuration.")}
+            </Paragraph>
+
+            <Flex gap="8px" className={Margins.bottom20} style={{ flexWrap: "wrap" }}>
+                <Button onClick={() => uploadSettingsBackup("all")} size="small" variant="secondary">
+                    {t("Import All Settings")}
+                </Button>
+                <Button onClick={() => uploadSettingsBackup("plugins")} size="small">
+                    {t("Import Plugins Only")}
+                </Button>
+                <Button onClick={() => uploadSettingsBackup("css")} size="small">
+                    {t("Import QuickCSS")}
+                </Button>
+                <Button onClick={() => uploadSettingsBackup("datastore")} size="small">
+                    {t("Import DataStore")}
+                </Button>
+            </Flex>
+
+            <Heading className={Margins.bottom8} style={{ fontSize: 14 }}>{t("Export Settings")}</Heading>
+            <Paragraph className={Margins.bottom16}>
+                {t("Download your current settings as a backup file.")}
+            </Paragraph>
+
+            <Flex gap="8px" className={Margins.bottom20} style={{ flexWrap: "wrap" }}>
+                <Button onClick={() => downloadSettingsBackup("all")} size="small" variant="secondary">
+                    {t("Export All Settings")}
+                </Button>
+                <Button onClick={() => downloadSettingsBackup("plugins")} size="small">
+                    {t("Export Plugins")}
+                </Button>
+                <Button onClick={() => downloadSettingsBackup("css")} size="small">
+                    {t("Export QuickCSS")}
+                </Button>
+                <Button onClick={() => downloadSettingsBackup("datastore")} size="small">
+                    {t("Export DataStore")}
+                </Button>
+            </Flex>
         </SettingsTab>
     );
 }

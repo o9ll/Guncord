@@ -83,7 +83,8 @@ const settings = definePluginSettings({
         options: mediaSizes.map(size => ({
             label: `${size}px`,
             value: size
-        }))
+        })),
+        restartNeeded: true
     },
     transformEmojis: {
         description: "Whether to transform fake emojis into real ones",
@@ -104,7 +105,8 @@ const settings = definePluginSettings({
         options: mediaSizes.map(size => ({
             label: `${size}px`,
             value: size
-        }))
+        })),
+        restartNeeded: true
     },
     transformStickers: {
         description: "Whether to transform fake stickers into real ones",
@@ -200,29 +202,28 @@ export default definePlugin({
         {
             find: "canUseCustomStickersEverywhere:",
             replacement: [
-                // Rename to _can* and replace with () => true
                 {
-                    match: /canUseCustomStickersEverywhere:/,
-                    replace: "$&()=>true,_$&",
+                    match: /(?<=canUseCustomStickersEverywhere:function\(\i\)\{)/,
+                    replace: "return true;",
                     predicate: () => settings.store.enableStickerBypass
                 },
                 {
-                    match: /canUseHighVideoUploadQuality:/,
-                    replace: "$&()=>true,_$&",
+                    match: /(?<=canUseHighVideoUploadQuality:function\(\i\)\{)/,
+                    replace: "return true;",
                     predicate: () => settings.store.enableStreamQualityBypass
                 },
                 {
-                    match: /canStreamQuality:/,
-                    replace: "$&()=>true,_$&",
+                    match: /(?<=canStreamQuality:function\(\i,\i\)\{)/,
+                    replace: "return true;",
                     predicate: () => settings.store.enableStreamQualityBypass
                 },
                 {
-                    match: /canUseClientThemes:/,
-                    replace: "$&()=>true,_$&"
+                    match: /(?<=canUseClientThemes:function\(\i\)\{)/,
+                    replace: "return true;"
                 },
                 {
-                    match: /canUsePremiumAppIcons:/,
-                    replace: "$&()=>true,_$&"
+                    match: /(?<=canUsePremiumAppIcons:function\(\i\)\{)/,
+                    replace: "return true;"
                 }
             ],
         },

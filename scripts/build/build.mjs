@@ -145,7 +145,7 @@ const buildConfigs = ([
         outfile: "dist/desktop/renderer.js",
         format: "iife",
         target: ["esnext"],
-        footer: { js: "//# sourceURL=file:///VencordRenderer\nObject.assign(typeof window !== 'undefined' ? window : globalThis, { Vencord, Equicord: Vencord, Guncord: Vencord });\n" + sourceMapFooter("renderer") },
+        footer: { js: "//# sourceURL=file:///VencordRenderer\nObject.assign(typeof window !== 'undefined' ? window : globalThis, { Vencord, Equicord: Vencord, Guncord: Vencord }); void 0;\n" + sourceMapFooter("renderer") },
         globalName: "Vencord",
         sourcemap,
         plugins: [
@@ -197,7 +197,7 @@ const buildConfigs = ([
         outfile: "dist/guncord/renderer.js",
         format: "iife",
         target: ["esnext"],
-        footer: { js: "//# sourceURL=file:///VencordDesktopRenderer\nObject.assign(typeof window !== 'undefined' ? window : globalThis, { Vencord, Equicord: Vencord, Guncord: Vencord });\n" + sourceMapFooter("renderer") },
+        footer: { js: "//# sourceURL=file:///VencordDesktopRenderer\nObject.assign(typeof window !== 'undefined' ? window : globalThis, { Vencord, Equicord: Vencord, Guncord: Vencord }); void 0;\n" + sourceMapFooter("renderer") },
         globalName: "Vencord",
         sourcemap,
         plugins: [
@@ -275,9 +275,9 @@ try {
     }
 } catch { }
 
-// Automatically ensure all Discord installations are injected
+// Automatically ensure all Discord installations are injected (non-interactive)
 try {
     const { execSync } = await import("child_process");
-    execSync("node scripts/inject.mjs", { stdio: "ignore" });
+    execSync("node scripts/inject.mjs --all", { stdio: "ignore" });
 } catch { }
 

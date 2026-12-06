@@ -102,23 +102,44 @@ input.nc-blurred-api-key {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #ffffff !important;
+    color: var(--interactive-normal, #b5bac1) !important;
     border-radius: 4px;
     transition: color 0.15s ease, background-color 0.15s ease;
     z-index: 2;
 }
 
 .nc-api-key-toggle-btn svg {
-    color: #ffffff !important;
-    fill: #ffffff !important;
+    color: currentColor !important;
+    fill: currentColor !important;
 }
 
 .nc-api-key-toggle-btn:hover {
-    color: #ffffff !important;
+    color: var(--interactive-hover, #ffffff) !important;
     background-color: var(--background-modifier-hover);
 }
 
 .nc-api-key-toggle-btn:active {
-    color: #ffffff !important;
+    color: var(--interactive-active, #ffffff) !important;
     background-color: var(--background-modifier-active);
+}
+
+/* Light theme overrides */
+.theme-light .vc-plugin-modal-title,
+[data-theme="light"] .vc-plugin-modal-title {
+    color: var(--header-primary, #060607) !important;
+}
+
+.theme-light .vc-plugin-modal-description,
+[data-theme="light"] .vc-plugin-modal-description {
+    color: var(--text-muted, #4e5058) !important;
+}
+
+.theme-light .nc-api-key-toggle-btn,
+[data-theme="light"] .nc-api-key-toggle-btn {
+    color: var(--interactive-normal, #4e5058) !important;
+}
+
+.theme-light .nc-api-key-toggle-btn:hover,
+[data-theme="light"] .nc-api-key-toggle-btn:hover {
+    color: var(--interactive-hover, #060607) !important;
 }

@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { showNotification } from "@api/Notifications";
+import { Settings } from "@api/Settings";
 import ErrorBoundary from "@components/ErrorBoundary";
 import { Logger } from "@utils/Logger";
 import { classes } from "@utils/misc";
 import { findComponentByCodeLazy, findCssClassesLazy } from "@webpack";
-import { Clickable, Tooltip, useEffect, useState, Popout, useRef, showToast, Toasts, React } from "@webpack/common";
+import { Clickable, Popout, React,showToast, Toasts, Tooltip, useEffect, useRef, useState } from "@webpack/common";
 import type { ComponentType, JSX, MouseEventHandler, ReactNode } from "react";
-import { Settings } from "@api/Settings";
-import { showNotification } from "@api/Notifications";
 let _HeaderPluginContext: React.Context<string | null> | null = null;
 export function getHeaderPluginContext() {
     if (!_HeaderPluginContext && React?.createContext) {
@@ -981,14 +981,9 @@ function ChannelToolbarButtons() {
 
 const HEADER_STYLE_ID = "guncord-headerbar-style";
 const HEADER_STYLE_CSS = `
-    div[role="button"][aria-label="Boîte de réception"],
-    div[role="button"][aria-label="Inbox"],
-    div[role="button"][aria-label="Bandeja de entrada"],
-    div[role="button"][aria-label="Posteingang"],
-    div[role="button"][aria-label="Входящие"],
-    div[role="button"][aria-label*="Inbox" i],
-    div[role="button"][aria-label*="réception" i],
-    .guncord-header-btn {
+    .guncord-header-btn,
+    .vc-header-bar-btns [role="button"],
+    .vc-channel-toolbar-btns [role="button"] {
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
@@ -1010,30 +1005,27 @@ const HEADER_STYLE_CSS = `
         line-height: normal !important;
         flex: 0 0 24px !important;
         position: relative !important;
-        color: var(--interactive-normal, oklab(0.745437 0.00131872 -0.00849736)) !important;
+        color: var(--interactive-icon-default, var(--interactive-normal)) !important;
         transition: background-color 0.15s ease-out, color 0.15s ease-out !important;
     }
 
-    div[role="button"][aria-label="Boîte de réception"]:hover,
-    div[role="button"][aria-label="Inbox"]:hover,
-    div[role="button"][aria-label="Bandeja de entrada"]:hover,
-    div[role="button"][aria-label="Posteingang"]:hover,
-    div[role="button"][aria-label="Входящие"]:hover,
-    div[role="button"][aria-label*="Inbox" i]:hover,
-    div[role="button"][aria-label*="réception" i]:hover,
-    .guncord-header-btn:hover {
-        background-color: var(--background-modifier-hover, rgba(78, 80, 88, 0.3)) !important;
-        color: var(--interactive-hover, oklab(0.89908 -0.00192902 -0.01033)) !important;
+    .guncord-header-btn:hover,
+    .vc-header-bar-btns [role="button"]:hover,
+    .vc-channel-toolbar-btns [role="button"]:hover {
+        background-color: var(--background-modifier-hover, rgba(78, 80, 88, 0.16)) !important;
+        color: var(--interactive-icon-hover, var(--interactive-hover)) !important;
     }
 
-    div[role="button"][aria-label="Boîte de réception"] svg,
-    div[role="button"][aria-label="Inbox"] svg,
-    div[role="button"][aria-label="Bandeja de entrada"] svg,
-    div[role="button"][aria-label="Posteingang"] svg,
-    div[role="button"][aria-label="Входящие"] svg,
-    div[role="button"][aria-label*="Inbox" i] svg,
-    div[role="button"][aria-label*="réception" i] svg,
-    .guncord-header-btn svg {
+    .guncord-header-btn:active,
+    .guncord-header-btn[aria-expanded="true"],
+    .vc-header-bar-btns [role="button"]:active,
+    .vc-channel-toolbar-btns [role="button"]:active {
+        color: var(--interactive-icon-active, var(--interactive-active)) !important;
+    }
+
+    .guncord-header-btn svg,
+    .vc-header-bar-btns svg,
+    .vc-channel-toolbar-btns svg {
         width: 18px !important;
         height: 18px !important;
         min-width: 18px !important;
@@ -1043,6 +1035,37 @@ const HEADER_STYLE_CSS = `
         display: block !important;
         margin: auto !important;
         flex-shrink: 0 !important;
+        fill: currentColor !important;
+        color: inherit !important;
+    }
+
+    /* ── Real-time Light Theme & Custom Themes Adaptation ── */
+    .theme-light .guncord-header-btn,
+    [data-theme="light"] .guncord-header-btn,
+    .theme-light .vc-header-bar-btns [role="button"],
+    [data-theme="light"] .vc-header-bar-btns [role="button"],
+    .theme-light .vc-channel-toolbar-btns [role="button"],
+    [data-theme="light"] .vc-channel-toolbar-btns [role="button"] {
+        color: var(--interactive-icon-default, var(--interactive-normal, #4e5058)) !important;
+    }
+
+    .theme-light .guncord-header-btn:hover,
+    [data-theme="light"] .guncord-header-btn:hover,
+    .theme-light .vc-header-bar-btns [role="button"]:hover,
+    [data-theme="light"] .vc-header-bar-btns [role="button"]:hover,
+    .theme-light .vc-channel-toolbar-btns [role="button"]:hover,
+    [data-theme="light"] .vc-channel-toolbar-btns [role="button"]:hover {
+        background-color: var(--background-modifier-hover, rgba(78, 80, 88, 0.08)) !important;
+        color: var(--interactive-icon-hover, var(--interactive-hover, #313338)) !important;
+    }
+
+    .theme-light .guncord-header-btn:active,
+    [data-theme="light"] .guncord-header-btn:active,
+    .theme-light .vc-header-bar-btns [role="button"]:active,
+    [data-theme="light"] .vc-header-bar-btns [role="button"]:active,
+    .theme-light .vc-channel-toolbar-btns [role="button"]:active,
+    [data-theme="light"] .vc-channel-toolbar-btns [role="button"]:active {
+        color: var(--interactive-icon-active, var(--interactive-active, #060607)) !important;
     }
 `;
 
